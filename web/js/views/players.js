@@ -29,8 +29,22 @@ export async function renderPlayers(root, playerId = null) {
   const rankObj = core.playerById.get(pid);
   const bio = core.bios[pid] || records.legends[pid];
   const titlesArr = core.titles[pid] || bio?.titles || [];
-  const titlesCount = bio?.titleCount ?? titlesArr.length;
+  const titlesCount = bio?.titleCount ?? (Array.isArray(titlesArr) ? titlesArr.reduce((s, x) => s + Number(x.main || 0), 0) || titlesArr.length : 0);
   const sRec = records.seasonRecords[pid] || bio?.seasons || {};
+
+  // Extract Grand Slam & Year-by-Year Titles
+  const GS_EVENTS = new Set(['Australian Open', 'French Open', 'Wimbledon', 'US Open']);
+  const gsWins = { 'Australian Open': [], 'French Open': [], Wimbledon: [], 'US Open': [] };
+  const titleYears = (Array.isArray(titlesArr) ? titlesArr : [])
+    .filter((y) => y && Array.isArray(y.events) && y.events.some((ev) => ev !== 'Total:'))
+    .map((y) => {
+      const cleanEvs = y.events.filter((ev) => ev && ev !== 'Total:');
+      for (const ev of cleanEvs) {
+        if (GS_EVENTS.has(ev)) gsWins[ev].push(y.year);
+      }
+      return { year: y.year, main: y.main, lower: y.lower, events: cleanEvs };
+    });
+  const totalGs = Object.values(gsWins).reduce((s, a) => s + a.length, 0);
   const stat = records.seasonStats?.[pid];
   const rHist = records.rankingHistory?.[pid] || [];
 
@@ -132,6 +146,47 @@ export async function renderPlayers(root, playerId = null) {
         ${sfcCard('Grass', '草地胜率', 'Grass Win %', 'grass')}
         ${sfcCard('Indoors', '室内硬地', 'Indoors Win %', 'indoor')}
       </div>
+    </section>
+
+    <section class="card" style="margin-bottom:18px;">
+      <div class="section-head">
+        <h2 class="section-title" style="font-size:18px;">${bi('🏆 冠军荣誉墙与大满贯战绩', 'Titles & Grand Slam Honours')}</h2>
+        <span class="pill pill-gold">${bi(`大满贯 ${totalGs} 冠 · 总计 ${titlesCount} 冠`, `${totalGs} Grand Slams · ${titlesCount} Total`)}</span>
+      </div>
+      <div class="grid-4" style="margin-bottom:16px;">
+        ${[
+          ['Australian Open', '澳网', 'Australian Open'],
+          ['French Open', '法网', 'Roland Garros'],
+          ['Wimbledon', '温网', 'Wimbledon'],
+          ['US Open', '美网', 'US Open'],
+        ].map(([key, zh, en]) => {
+          const yrs = gsWins[key] || [];
+          return `
+            <div class="kpi-card" style="--kpi-color:${yrs.length ? 'var(--gold)' : 'var(--border)'}">
+              <div class="kpi-label">${bi(zh, en)}</div>
+              <div class="kpi-val" style="color:${yrs.length ? 'var(--gold)' : 'var(--text-mute)'}">${yrs.length}</div>
+              <div class="kpi-sub mono">${yrs.length ? yrs.join(', ') : '—'}</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      ${titleYears.length ? `
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;padding-right:4px;">
+          ${titleYears.map((y) => `
+            <div style="display:flex;align-items:baseline;gap:12px;padding:8px 10px;background:var(--bg-2);border-radius:var(--radius-sm);border:1px solid var(--border);">
+              <span class="mono" style="font-weight:700;color:var(--optic);min-width:44px;">${y.year}</span>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;flex:1;">
+                ${y.events.map((ev) => {
+                  const isGs = GS_EVENTS.has(ev);
+                  const isFinals = ev === 'Masters Cup ATP';
+                  const cls = isGs ? 'pill pill-gold' : isFinals ? 'pill pill-optic' : 'pill pill-neutral';
+                  return `<span class="${cls}">${isGs ? '🏆 ' : isFinals ? '👑 ' : ''}${getTournamentName(core, ev)}</span>`;
+                }).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : `<p class="section-sub">${bi('暂无巡回赛单打冠军记录', 'No tour singles titles recorded')}</p>`}
     </section>
 
     <section class="card">
