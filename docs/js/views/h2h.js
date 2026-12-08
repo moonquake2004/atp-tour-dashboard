@@ -98,6 +98,8 @@ export async function renderH2H(root, idA = null, idB = null) {
 
   const axA = computeAtpRadarAxes(bioA, records.seasonRecords[pa], core.titles[pa]);
   const axB = computeAtpRadarAxes(bioB, records.seasonRecords[pb], core.titles[pb]);
+  const statA = records.seasonStats?.[pa] || {};
+  const statB = records.seasonStats?.[pb] || {};
 
   document.getElementById('h2hStage').innerHTML = `
     <div class="card" style="margin-bottom:18px;">
@@ -133,6 +135,13 @@ export async function renderH2H(root, idA = null, idB = null) {
         ${dualBar('红土场地', 'Clay Court', rateOf(bioA.careerBySurface, 'Clay'), rateOf(bioB.careerBySurface, 'Clay'))}
         ${dualBar('草地场地', 'Grass Court', rateOf(bioA.careerBySurface, 'Grass'), rateOf(bioB.careerBySurface, 'Grass'))}
         ${dualBar('室内硬地', 'Indoors', rateOf(bioA.careerBySurface, 'Indoors'), rateOf(bioB.careerBySurface, 'Indoors'))}
+        ${(statA.firstServePct && statB.firstServePct) ? `
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+            ${dualBar('一发得分率', '1st Serve Won %', statA.firstServeWonPct, statB.firstServeWonPct)}
+            ${dualBar('保发率', 'Hold %', statA.serviceGamesWonPct, statB.serviceGamesWonPct)}
+            ${dualBar('破发率', 'Break %', statA.returnGamesWonPct, statB.returnGamesWonPct)}
+          </div>
+        ` : ''}
       </div>
     </div>
 

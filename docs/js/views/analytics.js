@@ -4,6 +4,7 @@ import {
   computeAtpFormLeaderboard,
   esc,
   getAtpDeepLeaderboards,
+  getAtpServeLeaders,
   getPlayerName,
   loadCore,
   loadDaily,
@@ -65,11 +66,15 @@ export async function renderAnalytics(root) {
     }
 
     if (tab === 'deep') {
-      body.innerHTML = `<div class="boot-skeleton"><div class="spinner"></div><p>Mining Tiebreaks, Deciders, Comebacks & Bagels from 60,000+ matches…</p></div>`;
-      const deep = await getAtpDeepLeaderboards();
+      body.innerHTML = `<div class="boot-skeleton"><div class="spinner"></div><p>Mining Tiebreaks, Deciders, Comebacks, Bagels & Serve Dominance…</p></div>`;
+      const [deep, serve] = await Promise.all([getAtpDeepLeaderboards(), getAtpServeLeaders()]);
+      const combined = { ...deep, ...serve };
       const specs = [
-        ['tiebreak', '🎯 抢七之王榜 (Tiebreak %)', 'Tiebreak Win % (min 10)', 'var(--optic)'],
-        ['decider', '🔥 决胜盘战神 (Decider %)', 'Deciding Set Win % (min 8)', 'var(--hard)'],
+        ['dominance', '⚖️ 保破差统治力 (Hold+Break-100)', 'Hold + Break Dominance', 'var(--optic)'],
+        ['aceDf', '🎯 Ace / 双误控制比', 'Ace-to-Double-Fault Ratio', 'var(--hard)'],
+        ['aces', '🚀 巡回赛 Ace 总数榜', 'Total Aces (2025-2026)', 'var(--gold)'],
+        ['tiebreak', '🎯 抢七之王榜 (Tiebreak %)', 'Tiebreak Win % (min 10)', 'var(--emerald)'],
+        ['decider', '🔥 决胜盘战神 (Decider %)', 'Deciding Set Win % (min 8)', 'var(--clay)'],
         ['comeback', '⚡ 逆转之王榜 (丢首盘翻盘)', 'Set-1 Deficit Comeback %', 'var(--clay)'],
         ['bagels', '🧹 送蛋狂魔榜 (6-0 盘数)', '6-0 Bagel Sets Won', 'var(--gold)'],
         ['top10', '🦁 Top 10 杀手榜', 'vs Top 10 Win % (min 4)', 'var(--grass)'],
@@ -78,7 +83,7 @@ export async function renderAnalytics(root) {
       body.innerHTML = `<div class="grid-3">${specs.map(([key, zh, en, color]) => `
         <div class="card" style="border-top:2.5px solid ${color};">
           <div class="section-head" style="margin-bottom:10px;"><h3 style="font-size:15.5px;color:var(--text-hi);">${bi(zh, en)}</h3></div>
-          ${deep[key].slice(0, 10).map((r, i) => {
+          ${(combined[key] || []).slice(0, 10).map((r, i) => {
             const nm = getPlayerName(core, r.id, r.name);
             return `
               <a href="#player/${r.id}" class="result-row" style="padding:7px 0;">

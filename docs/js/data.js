@@ -44,11 +44,13 @@ export async function loadCore() {
 export async function loadRecords() {
   if (cache.records) return cache.records;
   cache.records = (async () => {
-    const [seasonRecords, legends] = await Promise.all([
+    const [seasonRecords, legends, seasonStats, rankingHistory] = await Promise.all([
       fetchJSON('season-records.json'),
       fetchJSON('legends.json'),
+      fetchJSON('season-stats.json').catch(() => ({})),
+      fetchJSON('ranking-history.json').catch(() => ({})),
     ]);
-    return { seasonRecords, legends };
+    return { seasonRecords, legends, seasonStats, rankingHistory };
   })();
   return cache.records;
 }
@@ -402,4 +404,28 @@ export async function getAtpDeepLeaderboards() {
   }
   cache.deepBoards = out;
   return out;
+}
+
+export async function getAtpServeLeaders() {
+  if (cache.serveLeaders) return cache.serveLeaders;
+  const [core, records] = await Promise.all([loadCore(), loadRecords()]);
+  const dominance = [];
+  const aceDf = [];
+  const aces = [];
+  for (const p of core.rankings.players || []) {
+    const st = records.seasonStats?.[String(p.id)];
+    if (!st || Number(st.matches || 0) < 10) continue;
+    const dom = Number(st.serviceGamesWonPct || 0) + Number(st.returnGamesWonPct || 0) - 100;
+    dominance.push({ id: p.id, name: p.name, val: dom, label: `${dom >= 0 ? '+' : ''}${dom.toFixed(1)}%` });
+    aces.push({ id: p.id, name: p.name, val: Number(st.aces || 0), label: `${st.aces} (${st.matches}场)` });
+    if (Number(st.doubleFaults || 0) >= 10) {
+      const r = Number(st.aces || 0) / Number(st.doubleFaults || 1);
+      aceDf.push({ id: p.id, name: p.name, val: r, label: `${r.toFixed(2)} (${st.aces}/${st.doubleFaults})` });
+    }
+  }
+  dominance.sort((a, b) => b.val - a.val);
+  aceDf.sort((a, b) => b.val - a.val);
+  aces.sort((a, b) => b.val - a.val);
+  cache.serveLeaders = { dominance: dominance.slice(0, 12), aceDf: aceDf.slice(0, 12), aces: aces.slice(0, 12) };
+  return cache.serveLeaders;
 }

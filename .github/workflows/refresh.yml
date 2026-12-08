@@ -47,6 +47,9 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.deep }}
         run: python3 pyscripts/build.py
 
+      - name: Fetch TML serve & ranking telemetry
+        run: python3 pyscripts/fetch_tml_stats.py
+
       - name: Sync redesigned web UI & fresh JSON data to docs
         run: |
           rsync -av --delete web/ docs/

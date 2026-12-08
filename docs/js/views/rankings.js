@@ -1,4 +1,4 @@
-import { renderSeasonWinChart } from '../charts.js';
+import { renderRankingChart, renderSeasonWinChart } from '../charts.js';
 import {
   avatarImg,
   bi,
@@ -36,6 +36,7 @@ export async function renderRankings(root) {
   let moveFilter = 'ALL';
   let sortBy = 'rank';
   let sortDir = 1;
+  let chartMode = 'rank';
   let compareIds = players.slice(0, 4).map((p) => String(p.id));
 
   root.innerHTML = `
@@ -48,7 +49,12 @@ export async function renderRankings(root) {
 
     <div class="card" style="margin-bottom:20px;">
       <div class="section-head" style="margin-bottom:10px;">
-        <h2 class="section-title" style="font-size:18px;">${bi('多球员年度胜率轨迹对比 (2021–2026)', 'Multi-Season Win Rate Comparison')}</h2>
+        <h2 class="section-title" style="font-size:18px;">${bi('多球员排名 / 积分 / 胜率轨迹对比', 'Multi-Player Trajectory Comparison')}</h2>
+        <div class="chip-group">
+          <button type="button" class="chip-btn active" data-chart-mode="rank">${bi('排名走势 (Rank)', 'Rank')}</button>
+          <button type="button" class="chip-btn" data-chart-mode="points">${bi('积分走势 (Points)', 'Points')}</button>
+          <button type="button" class="chip-btn" data-chart-mode="winpct">${bi('年度胜率 (Win %)', 'Win %')}</button>
+        </div>
       </div>
       <div id="comparePills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;"></div>
       <div id="rankingsTrajectoryChart"></div>
@@ -90,19 +96,32 @@ export async function renderRankings(root) {
   `;
 
   function drawChart() {
-    const series = compareIds.map((id) => {
-      const p = core.playerById.get(id);
-      const nm = getPlayerName(core, id, p?.name || id);
-      const recs = records.seasonRecords[id] || {};
-      const yrs = Object.keys(recs).filter((y) => /^\d{4}$/.test(y) && Number(y) >= 2021).sort();
-      const pts = yrs.map((yr) => {
-        const t = recs[yr]?.total || { w: 0, l: 0 };
-        const tot = Number(t.w || 0) + Number(t.l || 0);
-        return [yr, tot > 0 ? (Number(t.w) / tot) * 100 : 50, `${t.w}-${t.l}`];
+    const chartBox = document.getElementById('rankingsTrajectoryChart');
+    if (chartMode === 'winpct') {
+      const series = compareIds.map((id) => {
+        const p = core.playerById.get(id);
+        const nm = getPlayerName(core, id, p?.name || id);
+        const recs = records.seasonRecords[id] || {};
+        const yrs = Object.keys(recs).filter((y) => /^\d{4}$/.test(y) && Number(y) >= 2021).sort();
+        const pts = yrs.map((yr) => {
+          const t = recs[yr]?.total || { w: 0, l: 0 };
+          const tot = Number(t.w || 0) + Number(t.l || 0);
+          return [yr, tot > 0 ? (Number(t.w) / tot) * 100 : 50, `${t.w}-${t.l}`];
+        });
+        return { id, name: nm.zh, currentRank: p?.rank, points: pts };
       });
-      return { id, name: nm.zh, currentRank: p?.rank, points: pts };
-    });
-    renderSeasonWinChart(document.getElementById('rankingsTrajectoryChart'), series);
+      renderSeasonWinChart(chartBox, series);
+    } else {
+      const series = compareIds.map((id) => {
+        const p = core.playerById.get(id);
+        const nm = getPlayerName(core, id, p?.name || id);
+        return {
+          id, name: nm.zh, currentRank: p?.rank, currentPoints: p?.points,
+          points: records.rankingHistory?.[id] || [],
+        };
+      });
+      renderRankingChart(chartBox, series, chartMode);
+    }
 
     const pills = document.getElementById('comparePills');
     pills.innerHTML = compareIds.map((id) => {
@@ -184,6 +203,14 @@ export async function renderRankings(root) {
       btn.classList.add('active');
       moveFilter = btn.dataset.move;
       drawTable();
+    });
+  });
+  root.querySelectorAll('[data-chart-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      root.querySelectorAll('[data-chart-mode]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      chartMode = btn.dataset.chartMode;
+      drawChart();
     });
   });
   root.querySelectorAll('th[data-sort]').forEach((th) => {

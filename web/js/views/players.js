@@ -1,4 +1,4 @@
-import { renderRadarChart, renderSeasonWinChart } from '../charts.js';
+import { renderRadarChart, renderRankingChart, renderSeasonWinChart } from '../charts.js';
 import {
   avatarImg,
   bi,
@@ -30,6 +30,8 @@ export async function renderPlayers(root, playerId = null) {
   const bio = core.bios[pid] || records.legends[pid];
   const titlesArr = core.titles[pid] || [];
   const sRec = records.seasonRecords[pid] || {};
+  const stat = records.seasonStats?.[pid];
+  const rHist = records.rankingHistory?.[pid] || [];
 
   if (!rankObj && !bio) {
     root.innerHTML = `<div class="card"><p>未找到该球员档案 · Player not found (${esc(pid)})</p></div>`;
@@ -93,11 +95,31 @@ export async function renderPlayers(root, playerId = null) {
 
       <div class="card">
         <div class="section-head">
-          <h2 class="section-title" style="font-size:18px;">${bi('年度胜率演变曲线', 'Multi-Season Win %')}</h2>
+          <h2 class="section-title" style="font-size:18px;">${bi('巡回赛发球与接发拆解 (2025–2026)', 'Serve & Return Splits')}</h2>
+          ${stat ? `<span class="mono" style="font-size:12px;color:var(--text-dim)">${stat.aces} Aces · ${stat.matches} ${bi('场', 'matches')}</span>` : ''}
         </div>
-        <div id="playerSeasonChart"></div>
+        ${stat ? [
+          ['一发成功率', '1st Serve %', stat.firstServePct],
+          ['一发得分率', '1st Serve Won %', stat.firstServeWonPct],
+          ['二发得分率', '2nd Serve Won %', stat.secondServeWonPct],
+          ['保发率', 'Service Games Won %', stat.serviceGamesWonPct],
+          ['挽救破发点率', 'BP Saved %', stat.breakPointsSavedPct],
+          ['破发率', 'Return Games Won %', stat.returnGamesWonPct],
+          ['破发点兑现率', 'BP Converted %', stat.breakPointsConvertedPct],
+        ].map(([zh, en, val]) => `
+          <div class="stat-bar-row">
+            <div class="stat-bar-head"><span>${bi(zh, en)}</span><span class="mono" style="color:var(--text-hi);font-weight:600;">${Number(val).toFixed(1)}%</span></div>
+            <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${Math.min(100, Math.max(0, Number(val || 0)))}%"></div></div>
+          </div>
+        `).join('') : `<div id="playerSeasonChart"></div>`}
       </div>
     </section>
+
+    ${rHist.length > 1 ? `
+    <section class="card" style="margin-bottom:18px;">
+      <div class="section-head"><h2 class="section-title" style="font-size:18px;">${bi('世界排名历史轨迹 (2023–2026)', 'Ranking History Trajectory')}</h2></div>
+      <div id="playerHistoryChart"></div>
+    </section>` : ''}
 
     <section class="card" style="margin-bottom:18px;">
       <div class="section-head">
@@ -119,13 +141,19 @@ export async function renderPlayers(root, playerId = null) {
     </section>
   `;
 
-  const yrs = Object.keys(sRec).filter((y) => /^\d{4}$/.test(y) && Number(y) >= 2021).sort();
-  const pts = yrs.map((yr) => {
-    const t = sRec[yr]?.total || { w: 0, l: 0 };
-    const tot = Number(t.w || 0) + Number(t.l || 0);
-    return [yr, tot > 0 ? (Number(t.w) / tot) * 100 : 50, `${t.w}-${t.l}`];
-  });
-  renderSeasonWinChart(document.getElementById('playerSeasonChart'), [{ id: pid, name: nm.zh, currentRank: rankObj?.rank, points: pts }]);
+  if (rHist.length > 1) {
+    renderRankingChart(document.getElementById('playerHistoryChart'), [{ id: pid, name: nm.zh, currentRank: rankObj?.rank, currentPoints: rankObj?.points, points: rHist }], 'rank');
+  }
+  const sChartEl = document.getElementById('playerSeasonChart');
+  if (sChartEl) {
+    const yrs = Object.keys(sRec).filter((y) => /^\d{4}$/.test(y) && Number(y) >= 2021).sort();
+    const pts = yrs.map((yr) => {
+      const t = sRec[yr]?.total || { w: 0, l: 0 };
+      const tot = Number(t.w || 0) + Number(t.l || 0);
+      return [yr, tot > 0 ? (Number(t.w) / tot) * 100 : 50, `${t.w}-${t.l}`];
+    });
+    renderSeasonWinChart(sChartEl, [{ id: pid, name: nm.zh, currentRank: rankObj?.rank, points: pts }]);
+  }
 
   const daily = await loadDaily();
   const mlog = getPlayerDailyMatches(daily, pid, 60);
