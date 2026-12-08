@@ -118,9 +118,9 @@ export function money(v, cur = 'USD') {
   return sym + n.toLocaleString('en-US');
 }
 
-export function avatarImg(core, id, name = '', cls = 'avatar') {
+export function avatarImg(core, id, name = '', cls = 'avatar', photoHint = '') {
   const bio = core?.bios?.[String(id)];
-  const ph = bio?.photo;
+  const ph = bio?.photo || photoHint;
   const url = ph ? (ph.startsWith('http') ? ph : `https://www.tennisexplorer.com${ph}`) : '';
   const fallback = `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#142742"/><text x="32" y="39" text-anchor="middle" fill="#92a7c2" font-family="sans-serif" font-size="22" font-weight="700">${(name || '?').slice(0, 1).toUpperCase()}</text></svg>`

@@ -165,9 +165,9 @@ export async function renderAnalytics(root) {
     if (tab === 'career') {
       const c = leaderboards.career || {};
       const cols = [
-        ['titles', '生涯单打冠军榜', 'Career Titles', (r) => num(r.titles)],
-        ['careerWins', '生涯单打胜场榜', 'Career Wins', (r) => num(r.wins)],
-        ['careerPct', '生涯单打胜率榜', 'Career Win %', (r) => `${Number(r.pct || 0).toFixed(1)}%`],
+        ['titles', '生涯单打冠军榜', 'Career Titles', (r) => `${num(r.value)} 冠`],
+        ['careerWins', '生涯单打胜场榜', 'Career Wins', (r) => `${num(r.value)} 胜`],
+        ['careerPct', '生涯单打胜率榜', 'Career Win %', (r) => `${Number(r.value || 0).toFixed(1)}% (${r.w}-${r.l})`],
       ];
       body.innerHTML = `<div class="grid-3">${cols.map(([k, zh, en, fmt]) => `
         <div class="card">
@@ -178,7 +178,7 @@ export async function renderAnalytics(root) {
               <a href="#player/${r.id}" class="result-row" style="padding:7px 0;">
                 <span style="display:flex;align-items:center;gap:8px;min-width:0;">
                   <span class="mono" style="width:20px;color:${i < 3 ? 'var(--gold)' : 'var(--text-mute)'};font-weight:700;">${i + 1}</span>
-                  ${avatarImg(core, r.id, r.name)}
+                  ${avatarImg(core, r.id, r.name, 'avatar', r.photo || '')}
                   <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600;">${esc(nm.zh)}</span>
                 </span>
                 <span class="mono" style="font-size:13px;color:var(--gold);font-weight:600;">${fmt(r)}</span>
