@@ -17,7 +17,7 @@ function setLang(lang) {
   });
 }
 setLang(localStorage.getItem('atp_lang') || 'both');
-document.querySelectorAll('.lang-btn').forEach((btn) => btn.addEventListener('click', () => setLang(btn.dataset.setLang)));
+document.querySelectorAll('.lang-btn').forEach((btn) => btn.addEventListener('click', () => { setLang(btn.dataset.setLang); route(); }));
 
 const mobileBtn = document.getElementById('mobileMenuBtn');
 const mobileNav = document.getElementById('mobileNav');

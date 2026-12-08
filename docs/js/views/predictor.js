@@ -19,9 +19,11 @@ export async function renderPredictor(root, idA = null, idB = null) {
   let level = 'ATP 1000';
   let depth = 'deep';
 
+  const isEn = (document.documentElement.getAttribute('data-lang') || 'both') === 'en';
   const options = players.map((p) => {
     const nm = getPlayerName(core, p.id, p.name);
-    return `<option value="${esc(p.id)}">#${p.rank} ${esc(nm.zh)} (${esc(p.name)})</option>`;
+    const label = isEn ? `#${p.rank} ${esc(p.name)}` : `#${p.rank} ${esc(nm.zh)} (${esc(p.name)})`;
+    return `<option value="${esc(p.id)}">${label}</option>`;
   }).join('');
 
   root.innerHTML = `
@@ -84,7 +86,7 @@ export async function renderPredictor(root, idA = null, idB = null) {
           <div style="display:flex;align-items:center;gap:12px;">
             ${avatarImg(core, pa, res.pA.name, 'avatar avatar-lg')}
             <div>
-              <div style="font-weight:700;font-size:18px;color:var(--optic)">${esc(res.zhA)}</div>
+              <div class="bi-stack" style="font-weight:700;font-size:18px;color:var(--optic)">${bi(res.zhA, res.pA.name)}</div>
               <div class="mono" style="font-size:12px;color:var(--text-dim)">ATP #${res.pA.rank}</div>
             </div>
           </div>
@@ -99,7 +101,7 @@ export async function renderPredictor(root, idA = null, idB = null) {
           <div style="display:flex;align-items:center;gap:12px;flex-direction:row-reverse;text-align:right;">
             ${avatarImg(core, pb, res.pB.name, 'avatar avatar-lg')}
             <div>
-              <div style="font-weight:700;font-size:18px;color:#67b8ff">${esc(res.zhB)}</div>
+              <div class="bi-stack" style="font-weight:700;font-size:18px;color:#67b8ff">${bi(res.zhB, res.pB.name)}</div>
               <div class="mono" style="font-size:12px;color:var(--text-dim)">ATP #${res.pB.rank}</div>
             </div>
           </div>
@@ -120,9 +122,9 @@ export async function renderPredictor(root, idA = null, idB = null) {
           <div class="section-head"><h2 class="section-title" style="font-size:18px;">${bi('AI 推理链 (Reasoning Trail)', 'Auditable Reasoning Trail')}</h2></div>
           ${res.steps.map((st, idx) => {
             const edgeBadge = st.edge === 'A'
-              ? `<span class="pill pill-optic">${esc(res.zhA)} 占优</span>`
+              ? `<span class="pill pill-optic">${bi(res.zhA, res.pA.name)} ${bi('占优', 'Edge')}</span>`
               : st.edge === 'B'
-                ? `<span class="pill pill-hard">${esc(res.zhB)} 占优</span>`
+                ? `<span class="pill pill-hard">${bi(res.zhB, res.pB.name)} ${bi('占优', 'Edge')}</span>`
                 : `<span class="pill pill-neutral">${bi('均势', 'Even')}</span>`;
             return `
               <div class="reason-step">

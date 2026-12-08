@@ -58,13 +58,15 @@ export function renderSeasonWinChart(container, seriesList) {
     `;
   }).join('');
 
+  const isEn = (document.documentElement.getAttribute('data-lang') || 'both') === 'en';
   const legendHtml = valid.map((s, idx) => {
     const color = PALETTE[idx % PALETTE.length];
     const last = s.points[s.points.length - 1];
+    const dispName = isEn ? (s.enName || s.name) : s.name;
     return `
       <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin-right:14px;">
         <span style="width:10px;height:10px;border-radius:50%;background:${color};"></span>
-        <strong style="color:var(--text-hi)">${s.name}</strong>
+        <strong style="color:var(--text-hi)">${dispName}</strong>
         <span class="mono" style="color:var(--text-dim)">#${s.currentRank ?? '—'} · ${last[1].toFixed(1)}% (${last[0]})</span>
       </span>
     `;
@@ -165,12 +167,13 @@ export function renderRadarChart(axes, color = '#d8f236', compareAxes = null, co
     return `<polygon points="${coords}" fill="${stroke}" fill-opacity="${fillAlpha}" stroke="${stroke}" stroke-width="2" />${dots}`;
   };
 
+  const isEnRadar = (document.documentElement.getAttribute('data-lang') || 'both') === 'en';
   const labels = axes.map((a, i) => {
     const [x, y] = pt(i, 122);
     const anchor = Math.abs(x - cx) < 16 ? 'middle' : x > cx ? 'start' : 'end';
     return `
       <text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" fill="#d7e3f2" font-size="11.5" font-weight="600">
-        ${a.zh}
+        ${isEnRadar ? a.en : a.zh}
         <tspan x="${x.toFixed(1)}" dy="14" fill="#92a7c2" font-family="JetBrains Mono, monospace" font-size="10">${a.val}</tspan>
       </text>
     `;
@@ -259,14 +262,16 @@ export function renderRankingChart(container, seriesList, mode = 'rank') {
       <circle class="chart-dot-anim" cx="${lx}" cy="${ly}" r="4.5" fill="${color}" stroke="#060d17" stroke-width="1.5" />`;
   }).join('');
 
+  const isEnRk = (document.documentElement.getAttribute('data-lang') || 'both') === 'en';
   const legendHtml = valid.map((s, idx) => {
     const color = PALETTE[idx % PALETTE.length];
     const last = s.points[s.points.length - 1];
     const rk = s.currentRank ?? last[1];
     const ptStr = s.currentPoints !== undefined ? `${Number(s.currentPoints).toLocaleString()} pts` : '';
+    const dispName = isEnRk ? (s.enName || s.name) : s.name;
     return `<span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin-right:14px;">
       <span style="width:10px;height:10px;border-radius:50%;background:${color};"></span>
-      <strong style="color:var(--text-hi)">${s.name}</strong>
+      <strong style="color:var(--text-hi)">${dispName}</strong>
       <span class="mono" style="color:var(--text-dim)">#${rk}${ptStr ? ' · ' + ptStr : ''}</span>
     </span>`;
   }).join('');
