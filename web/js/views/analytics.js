@@ -142,11 +142,11 @@ export async function renderAnalytics(root) {
         const w = lg.career?.w || 0;
         const l = lg.career?.l || 0;
         const pctStr = w + l > 0 ? ((w / (w + l)) * 100).toFixed(1) + '%' : '—';
-        const titlesCount = (core.titles[String(lg.id)] || []).length;
+        const titlesCount = lg.titleCount ?? (lg.titles || []).reduce((s, x) => s + Number(x.main || 0), 0);
         return `
           <a href="#player/${lg.id}" class="card card-tight" style="border-top:2.5px solid var(--gold);">
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
-              ${avatarImg(core, lg.id, lg.name, 'avatar')}
+              ${avatarImg(core, lg.id, lg.name, 'avatar', lg.photo || '')}
               <div>
                 <div style="font-weight:700;font-size:15.5px;color:var(--text-hi);">${esc(nm.zh)}</div>
                 <div class="mono" style="font-size:11.5px;color:var(--gold);">${esc(lg.country || '')} · 最高 #${lg.highRank ?? 1}</div>

@@ -28,8 +28,9 @@ export async function renderPlayers(root, playerId = null) {
   const pid = String(playerId);
   const rankObj = core.playerById.get(pid);
   const bio = core.bios[pid] || records.legends[pid];
-  const titlesArr = core.titles[pid] || [];
-  const sRec = records.seasonRecords[pid] || {};
+  const titlesArr = core.titles[pid] || bio?.titles || [];
+  const titlesCount = bio?.titleCount ?? titlesArr.length;
+  const sRec = records.seasonRecords[pid] || bio?.seasons || {};
   const stat = records.seasonStats?.[pid];
   const rHist = records.rankingHistory?.[pid] || [];
 
@@ -63,7 +64,7 @@ export async function renderPlayers(root, playerId = null) {
 
     <section class="card" style="margin-bottom:18px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px;align-items:center;">
       <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
-        ${avatarImg(core, pid, bio?.name || rankObj?.name, 'avatar avatar-xl')}
+        ${avatarImg(core, pid, bio?.name || rankObj?.name, 'avatar avatar-xl', bio?.photo || '')}
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
             <span class="pill pill-gold">${rankObj ? `ATP #${rankObj.rank}` : (bio?.retired ? bi('传奇名宿', 'Legend') : 'ATP')}</span>
@@ -79,7 +80,7 @@ export async function renderPlayers(root, playerId = null) {
 
       <div style="display:grid;grid-template-columns:repeat(4,minmax(90px,1fr));gap:14px;text-align:right;">
         <div><div class="no1-stat-label">${bi('最高排名', 'Career High')}</div><div class="no1-stat-val">#${bio?.highRank ?? '—'}</div></div>
-        <div><div class="no1-stat-label">${bi('生涯冠军', 'Titles')}</div><div class="no1-stat-val" style="color:var(--gold)">${num(titlesArr.length)}</div></div>
+        <div><div class="no1-stat-label">${bi('生涯冠军', 'Titles')}</div><div class="no1-stat-val" style="color:var(--gold)">${num(titlesCount)}</div></div>
         <div><div class="no1-stat-label">${bi('生涯战绩', 'Career W-L')}</div><div class="no1-stat-val">${bio?.career ? `${bio.career.w}-${bio.career.l}` : '—'}</div></div>
         <div><div class="no1-stat-label">${bi('世界积分', 'Points')}</div><div class="no1-stat-val">${num(rankObj?.points)}</div></div>
       </div>
