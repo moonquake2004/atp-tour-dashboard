@@ -1,0 +1,188 @@
+/**
+ * Custom Zero-Dependency SVG Charting Library for ATP Data Center
+ */
+
+const PALETTE = ['#d8f236', '#3b8ee8', '#e5b84b', '#28b473', '#df6430'];
+
+/**
+ * Multi-player Multi-Season Win % Trajectory SVG Chart
+ * series: [{ id, name, currentRank?, currentPoints?, points: [[yearLabel, winPct, matches], ...] }]
+ */
+export function renderSeasonWinChart(container, seriesList) {
+  if (!container) return;
+  const valid = seriesList.filter((s) => s.points && s.points.length > 1);
+  if (!valid.length) {
+    container.innerHTML = `<div class="section-sub" style="padding:32px;text-align:center;">暂无足够的多赛季胜率数据 · Not enough multi-season records</div>`;
+    return;
+  }
+
+  const W = 860;
+  const H = 290;
+  const pad = { top: 20, right: 28, bottom: 34, left: 48 };
+  const innerW = W - pad.left - pad.right;
+  const innerH = H - pad.top - pad.bottom;
+
+  const allYears = [...new Set(valid.flatMap((s) => s.points.map((p) => Number(p[0]))))].sort((a, b) => a - b);
+  const minY = Math.min(...allYears);
+  const maxY = Math.max(...allYears);
+  const spanY = Math.max(1, maxY - minY);
+
+  const xOf = (yr) => pad.left + ((yr - minY) / spanY) * innerW;
+  const yOf = (pct) => pad.top + innerH - (Math.max(0, Math.min(100, pct)) / 100) * innerH;
+
+  const gridSvg = [20, 40, 60, 80, 100].map((v) => {
+    const y = yOf(v);
+    return `
+      <line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="rgba(255,255,255,0.07)" stroke-dasharray="3 4" />
+      <text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" fill="#617896" font-family="JetBrains Mono, monospace" font-size="11">${v}%</text>
+    `;
+  }).join('');
+
+  const xTicksSvg = allYears.map((yr) => {
+    const x = xOf(yr);
+    return `
+      <line x1="${x}" y1="${pad.top}" x2="${x}" y2="${H - pad.bottom}" stroke="rgba(255,255,255,0.05)" />
+      <text x="${x}" y="${H - 10}" text-anchor="middle" fill="#617896" font-family="JetBrains Mono, monospace" font-size="11">${yr}</text>
+    `;
+  }).join('');
+
+  const linesSvg = valid.map((s, idx) => {
+    const color = PALETTE[idx % PALETTE.length];
+    const pts = s.points.map((p) => `${xOf(Number(p[0])).toFixed(1)},${yOf(Number(p[1])).toFixed(1)}`).join(' ');
+    const last = s.points[s.points.length - 1];
+    const lx = xOf(Number(last[0]));
+    const ly = yOf(Number(last[1]));
+    return `
+      <polyline class="chart-line-anim" fill="none" stroke="${color}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${pts}" />
+      <circle class="chart-dot-anim" cx="${lx}" cy="${ly}" r="4.5" fill="${color}" stroke="#060d17" stroke-width="1.5" />
+    `;
+  }).join('');
+
+  const legendHtml = valid.map((s, idx) => {
+    const color = PALETTE[idx % PALETTE.length];
+    const last = s.points[s.points.length - 1];
+    return `
+      <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;margin-right:14px;">
+        <span style="width:10px;height:10px;border-radius:50%;background:${color};"></span>
+        <strong style="color:var(--text-hi)">${s.name}</strong>
+        <span class="mono" style="color:var(--text-dim)">#${s.currentRank ?? '—'} · ${last[1].toFixed(1)}% (${last[0]})</span>
+      </span>
+    `;
+  }).join('');
+
+  container.innerHTML = `
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">${legendHtml}</div>
+    <div class="chart-box">
+      <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+        ${gridSvg}
+        ${xTicksSvg}
+        ${linesSvg}
+        <line class="crosshair-line" x1="0" y1="${pad.top}" x2="0" y2="${H - pad.bottom}" stroke="rgba(216,242,54,0.45)" stroke-width="1" stroke-dasharray="3 3" visibility="hidden" />
+        <rect class="hover-capture" x="${pad.left}" y="${pad.top}" width="${innerW}" height="${innerH}" fill="transparent" style="cursor:crosshair" />
+      </svg>
+      <div class="chart-tooltip" hidden></div>
+    </div>
+  `;
+
+  const svg = container.querySelector('svg');
+  svg.querySelectorAll('.chart-line-anim').forEach((poly, i) => {
+    const len = typeof poly.getTotalLength === 'function' ? Math.ceil(poly.getTotalLength()) : 2000;
+    poly.style.strokeDasharray = `${len}`;
+    poly.style.strokeDashoffset = `${len}`;
+    poly.style.animationDelay = `${i * 0.12}s`;
+  });
+
+  const rect = svg.querySelector('.hover-capture');
+  const line = svg.querySelector('.crosshair-line');
+  const tip = container.querySelector('.chart-tooltip');
+
+  rect.addEventListener('mousemove', (e) => {
+    const box = svg.getBoundingClientRect();
+    const relX = ((e.clientX - box.left) / box.width) * W;
+    const clampedX = Math.max(pad.left, Math.min(W - pad.right, relX));
+    const targetYr = Math.round(minY + ((clampedX - pad.left) / innerW) * spanY);
+    const snapX = xOf(targetYr);
+
+    line.setAttribute('x1', snapX);
+    line.setAttribute('x2', snapX);
+    line.setAttribute('visibility', 'visible');
+
+    const rows = valid.map((s, idx) => {
+      const color = PALETTE[idx % PALETTE.length];
+      const match = s.points.find((p) => Number(p[0]) === targetYr);
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:3px;">
+        <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:7px;height:7px;border-radius:50%;background:${color}"></span>${s.name}</span>
+        <span class="mono" style="color:var(--text-hi)">${match ? `${match[1].toFixed(1)}% (${match[2]})` : '—'}</span>
+      </div>`;
+    }).join('');
+
+    tip.innerHTML = `<div class="mono" style="color:var(--optic);font-size:11px;margin-bottom:4px;">${targetYr} 赛季</div>${rows}`;
+    tip.hidden = false;
+    const pxX = e.clientX - box.left;
+    tip.style.left = Math.max(8, pxX > box.width * 0.65 ? pxX - tip.offsetWidth - 14 : pxX + 14) + 'px';
+    tip.style.top = '12px';
+  });
+
+  rect.addEventListener('mouseleave', () => {
+    line.setAttribute('visibility', 'hidden');
+    tip.hidden = true;
+  });
+}
+
+/**
+ * 5-Axis SVG Style Radar Chart
+ */
+export function renderRadarChart(axes, color = '#d8f236', compareAxes = null, compareColor = '#3b8ee8') {
+  const W = 380;
+  const H = 300;
+  const cx = W / 2;
+  const cy = H / 2;
+  const r = 84;
+  const n = axes.length;
+
+  const pt = (i, pct) => {
+    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    const dist = (pct / 100) * r;
+    return [cx + dist * Math.cos(ang), cy + dist * Math.sin(ang)];
+  };
+
+  const rings = [25, 50, 75, 100].map((lvl) => {
+    const coords = axes.map((_, i) => pt(i, lvl).map((v) => v.toFixed(1)).join(',')).join(' ');
+    return `<polygon points="${coords}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" />`;
+  }).join('');
+
+  const spokes = axes.map((_, i) => {
+    const [x, y] = pt(i, 100);
+    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.08)" />`;
+  }).join('');
+
+  const poly = (arr, stroke, fillAlpha) => {
+    const coords = arr.map((a, i) => pt(i, a.val).map((v) => v.toFixed(1)).join(',')).join(' ');
+    const dots = arr.map((a, i) => {
+      const [x, y] = pt(i, a.val);
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${stroke}" />`;
+    }).join('');
+    return `<polygon points="${coords}" fill="${stroke}" fill-opacity="${fillAlpha}" stroke="${stroke}" stroke-width="2" />${dots}`;
+  };
+
+  const labels = axes.map((a, i) => {
+    const [x, y] = pt(i, 122);
+    const anchor = Math.abs(x - cx) < 16 ? 'middle' : x > cx ? 'start' : 'end';
+    return `
+      <text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" fill="#d7e3f2" font-size="11.5" font-weight="600">
+        ${a.zh}
+        <tspan x="${x.toFixed(1)}" dy="14" fill="#92a7c2" font-family="JetBrains Mono, monospace" font-size="10">${a.val}</tspan>
+      </text>
+    `;
+  }).join('');
+
+  return `
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:380px;margin:0 auto;display:block;overflow:visible;">
+      ${rings}
+      ${spokes}
+      ${poly(axes, color, 0.22)}
+      ${compareAxes ? poly(compareAxes, compareColor, 0.16) : ''}
+      ${labels}
+    </svg>
+  `;
+}

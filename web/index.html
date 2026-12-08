@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-lang="both">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATP Tour Data Center · 男子职业网球数据中心</title>
+  <meta name="description" content="Independent ATP Tour Analytics & Data Center: rankings, multi-season surface radar, AI match predictor, legends vault, interactive draws, and any-vs-any H2H lab." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070e18'/%3E%3Ccircle cx='32' cy='32' r='19' fill='%23d8f236'/%3E%3Cpath d='M14 26 Q32 33 50 26' stroke='%23070e18' stroke-width='3' fill='none'/%3E%3Cpath d='M14 38 Q32 31 50 38' stroke='%23070e18' stroke-width='3' fill='none'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/app.css?v=20261208" />
+</head>
+<body>
+  <div class="court-ambient" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#overview" class="brand" data-nav="overview">
+        <span class="brand-ball" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28">
+            <circle cx="16" cy="16" r="14" fill="var(--optic)" />
+            <path d="M5 12 Q16 17 27 12" stroke="#070e18" stroke-width="2.2" fill="none" />
+            <path d="M5 20 Q16 15 27 20" stroke="#070e18" stroke-width="2.2" fill="none" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">
+            <span class="cn">ATP 数据中心</span>
+            <span class="en">ATP DATA CENTER</span>
+          </span>
+          <span class="brand-sub"><span class="live-dot"></span><span id="seasonBadge">2026 ATP TELEMETRY</span></span>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary Navigation">
+        <a href="#overview" class="nav-item active" data-nav="overview"><span class="cn">总览</span><span class="en">Overview</span></a>
+        <a href="#rankings" class="nav-item" data-nav="rankings"><span class="cn">排名战力</span><span class="en">Rankings</span></a>
+        <a href="#players" class="nav-item" data-nav="players"><span class="cn">球员实验室</span><span class="en">Player Lab</span></a>
+        <a href="#h2h" class="nav-item" data-nav="h2h"><span class="cn">交手对比</span><span class="en">H2H Lab</span></a>
+        <a href="#predict" class="nav-item" data-nav="predict"><span class="cn">AI 预测</span><span class="en">AI Predict</span></a>
+        <a href="#analytics" class="nav-item" data-nav="analytics"><span class="cn">深度榜单</span><span class="en">Analytics</span></a>
+        <a href="#calendar" class="nav-item" data-nav="calendar"><span class="cn">赛程签表</span><span class="en">Tour &amp; Draws</span></a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="search-trigger" id="openSearchBtn" type="button" title="Quick Search (⌘K / /)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <span class="search-trigger-label"><span class="cn">搜索球员 / 赛事</span><span class="en">Search…</span></span>
+          <kbd class="kbd">/</kbd>
+        </button>
+
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-set-lang="both">双语</button>
+          <button type="button" class="lang-btn" data-set-lang="zh">中</button>
+          <button type="button" class="lang-btn" data-set-lang="en">EN</button>
+        </div>
+
+        <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Toggle Menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-nav" id="mobileNav" hidden>
+      <a href="#overview" class="mobile-nav-item" data-nav="overview">总览 · Overview</a>
+      <a href="#rankings" class="mobile-nav-item" data-nav="rankings">排名战力 · Rankings</a>
+      <a href="#players" class="mobile-nav-item" data-nav="players">球员实验室 · Player Lab</a>
+      <a href="#h2h" class="mobile-nav-item" data-nav="h2h">交手对比 · H2H Lab</a>
+      <a href="#predict" class="mobile-nav-item" data-nav="predict">AI 预测 · AI Predict</a>
+      <a href="#analytics" class="mobile-nav-item" data-nav="analytics">深度榜单 · Analytics</a>
+      <a href="#calendar" class="mobile-nav-item" data-nav="calendar">赛程签表 · Tour &amp; Draws</a>
+    </div>
+  </header>
+
+  <main id="appRoot" class="app-root">
+    <div class="boot-skeleton">
+      <div class="spinner"></div>
+      <p>Loading ATP Tour Telemetry…</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <strong>ATP Tour Data Center</strong> ·
+        <span class="cn">独立开源男子职业网球数据分析平台</span>
+        <span class="en">Independent open-source ATP tennis analytics</span>
+      </div>
+      <div class="footer-meta" id="footerMeta"></div>
+    </div>
+  </footer>
+
+  <div class="modal-backdrop" id="searchModal" hidden>
+    <div class="modal-panel search-modal" role="dialog" aria-modal="true" aria-label="Quick Search">
+      <div class="search-input-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input id="globalSearchInput" type="text" placeholder="搜索球员姓名、中文名、国家或赛事名称… (Search player or tournament)" autocomplete="off" />
+        <button type="button" class="modal-close" id="closeSearchBtn">ESC</button>
+      </div>
+      <div class="search-results" id="globalSearchResults"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="drawModal" hidden>
+    <div class="modal-panel draw-modal" role="dialog" aria-modal="true" aria-label="Tournament Draw">
+      <div class="draw-modal-head" id="drawModalHead"></div>
+      <div class="draw-modal-body" id="drawModalBody"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=20261208"></script>
+</body>
+</html>

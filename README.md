@@ -1,46 +1,33 @@
-# ATP Tour Data Dashboard · ATP 男子网球巡回赛数据看板
+# ATP Tour Data Center · ATP 男子职业网球数据中心
 
 **Live:** <https://moonquake2004.github.io/atp-tour-dashboard/>
 
-An independent, open-source, **bilingual (English / 简体中文)** data dashboard for
-the **ATP Tour** — singles world ranking, the season calendar, complete results,
-player profiles, per-surface win rates, career leaders and head-to-head records.
+An independent, open-source, **bilingual (English / 简体中文)** interactive analytics platform for
+the **ATP Tour** — singles world rankings, multi-season surface trajectories, 5-axis player radar,
+AI match predictor, any-vs-any head-to-head lab, Legends Vault, deep clutch/surface leaderboards,
+and interactive tournament bracket trees.
 
-Built entirely with the **Python standard library** — no third-party packages, no
-JavaScript framework, no build tooling.
+Data pipeline built with the **Python standard library** (plus SQLite export via `pyscripts/export_sqlite.py`);
+frontend built with zero-dependency **vanilla ES modules + custom SVG telemetry**.
 
 ---
 
-## What it is
+## Interactive Data Center (`web/` & `docs/`)
 
-The site is **pre-rendered, not client-rendered**: Python writes thousands of
-complete HTML pages at build time. Every panel, every ranked player's profile and
-every event draw is a static document, and the site works with **JavaScript
-switched off**.  The one exception is the head-to-head picker: two native
-`<select>` controls gain a ~15-line script in the page head that jumps to the
-pairing page once both players are chosen, and a `<noscript>` fallback keeps the
-plain-link flow for no-JS readers.  Everything else is CSS.
+The dashboard uses progressive lazy-loading over the committed `/data/*.json` snapshots, featuring
+a Championship Hardcourt Broadcast UI, instant `⌘K` / `/` global search, and live `双语 / 中文 / EN` switching:
 
-| Page | 中文 | Contents |
+| View | 中文 | Contents |
 | --- | --- | --- |
-| `index.html` | 总览 | Season KPIs, champion wall, latest results, top 10, season and career leaders |
-| `calendar.html` | 赛程 | Every event with surface, prize money, match count and champion — filterable by status |
-| `results.html` | 赛果 | The season's completed matches, newest first |
-| `rankings.html` | 排名 | Official singles ranking, podium, movement, pre-rendered sort orders |
-| `players.html` | 球员 | Every ranked player as a card, grouped by country |
-| `player-<id>.html` | 球员档案 | Biography, record by season, career surface splits, titles, rivals, match log |
-| `stats.html` | 数据 | Nine leaderboards plus career leaders |
-| `h2h.html` | 交手 | Pairing hub — step one, pick a player from the top 50 |
-| `h2h-pick-<id>.html` | 交手 | Step two — pick that player's opponent |
-| `h2h-<a>-<b>.html` | 交手对比 | Career record, every meeting, side-by-side comparison |
-| `event-<slug>-<year>.html` | 赛事签表 | The complete singles draw, round by round |
+| `#overview` | 总览 | World No.1 spotlight, season KPIs, Top 10 table, and recent champions wall |
+| `#rankings` | 排名战力 | Top 300 searchable/sortable rankings + animated multi-season win % trajectory chart |
+| `#players` | 球员实验室 | 5-axis surface & pedigree radar, season win % chart, surface splits, and 2026 match log |
+| `#h2h` | 交手对比 | Any-vs-Any Top 300 H2H lab, dual 5-axis radar overlay, surface bars, and meeting timeline |
+| `#predict` | AI 预测 | Multi-factor ATP match predictor (Bo5 Grand Slam & Bo3 Tour) with auditable 5-step reasoning trail |
+| `#analytics` | 深度榜单 | 9 official surface/season boards, Deep Telemetry (Tiebreak %, Decider %, Comeback %, Bagels, vs Top 10, vs Lefties), Form Index & Streaks, and 18 ATP Legends Vault |
+| `#calendar` | 赛程签表 | Filterable tour calendar with official prize pools, estimated payouts, and interactive `QF→SF→F` bracket trees with Champion Path highlighting |
 
-**Interaction without JavaScript.** Language switching, the calendar's status
-filters, the ranking sort orders and the head-to-head flow are all driven by CSS
-`:target`. Three anchors sit at the top of `<body>` and are siblings of the page
-content, so `#lang-cn:target ~ .lang-ctx .en { display: none }` swaps the language
-by URL fragment alone. Player portraits fall back to a CSS monogram layer, so a
-missing photo never shows a broken icon.
+> The legacy Python static HTML generator (`pyscripts/build_site.py`) and local SQLite exporter (`pyscripts/export_sqlite.py` → `data/atp_tour.db`) remain available in `pyscripts/`.
 
 ---
 
