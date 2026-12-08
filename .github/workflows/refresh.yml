@@ -10,8 +10,8 @@ name: Refresh ATP data
 
 on:
   schedule:
-    # Mondays at 09:23 UTC — after the ATP publishes its list.
-    - cron: '23 9 * * 1'
+    # Mondays & Thursdays at 09:23 UTC — keeps rankings, draws & results fresh automatically.
+    - cron: '23 9 * * 1,4'
   workflow_dispatch:
     inputs:
       deep:
@@ -46,6 +46,13 @@ jobs:
       - name: Full refresh
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.deep }}
         run: python3 pyscripts/build.py
+
+      - name: Sync redesigned web UI & fresh JSON data to docs
+        run: |
+          rsync -av --delete web/ docs/
+          mkdir -p docs/data
+          cp data/*.json docs/data/
+          touch docs/.nojekyll
 
       - name: Commit updated snapshots
         run: |
