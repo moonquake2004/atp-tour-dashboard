@@ -182,7 +182,7 @@ export async function renderPlayers(root, playerId = null) {
               <tr>
                 <td class="mono" style="font-size:12px;color:var(--text-dim);">${esc(m.date)}</td>
                 <td>${getTournamentName(core, m.tournament)}</td>
-                <td><a href="#player/${m.opponent?.id}" class="player-link" style="font-weight:500;">${esc(oppName.zh)}</a></td>
+                <td><a href="#player/${m.opponent?.id}" class="player-link bi-stack" style="font-weight:500;">${oppName.html}</a></td>
                 <td>
                   <span class="pill ${m.won ? 'pill-hard' : 'pill-neutral'}" style="margin-right:8px;">${m.won ? '✓ W' : 'L'}</span>
                   ${formatScoreChips(m.score, m.won)}
@@ -241,7 +241,7 @@ function renderDirectory(root, core, players) {
               <span class="mono" style="font-size:12px;font-weight:700;color:var(--gold)">#${p.rank}</span>
               <span class="mono" style="font-size:11px;color:var(--text-mute)">${esc(p.flag || p.country)}</span>
             </div>
-            <div style="font-weight:700;color:var(--text-hi);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(nm.zh)}</div>
+            <div class="bi-stack" style="font-weight:700;color:var(--text-hi);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${nm.html}</div>
             <div style="font-size:11.5px;color:var(--text-dim);">${num(p.points)} pts · ${tCount} ${bi('冠', 'titles')}</div>
           </div>
         </a>

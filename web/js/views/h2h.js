@@ -106,7 +106,7 @@ export async function renderH2H(root, idA = null, idB = null) {
       <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center;text-align:center;">
         <a href="#player/${pa}" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           ${avatarImg(core, pa, pA.name, 'avatar avatar-lg')}
-          <div style="font-weight:700;font-size:17px;color:var(--optic);">${esc(nmA.zh)}</div>
+          <div class="bi-stack" style="font-weight:700;font-size:17px;color:var(--optic);">${nmA.html}</div>
           <div class="mono" style="font-size:12px;color:var(--text-dim);">#${pA.rank ?? '—'} · ${esc(pA.flag || pA.country || '')}</div>
         </a>
         <div>
@@ -118,7 +118,7 @@ export async function renderH2H(root, idA = null, idB = null) {
         </div>
         <a href="#player/${pb}" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           ${avatarImg(core, pb, pB.name, 'avatar avatar-lg')}
-          <div style="font-weight:700;font-size:17px;color:#67b8ff;">${esc(nmB.zh)}</div>
+          <div class="bi-stack" style="font-weight:700;font-size:17px;color:#67b8ff;">${nmB.html}</div>
           <div class="mono" style="font-size:12px;color:var(--text-dim);">#${pB.rank ?? '—'} · ${esc(pB.flag || pB.country || '')}</div>
         </a>
       </div>
@@ -156,13 +156,13 @@ export async function renderH2H(root, idA = null, idB = null) {
             <tbody>
               ${meetings.map((m) => {
                 const wIsA = String(m.w) === pa;
-                const wName = wIsA ? nmA.zh : nmB.zh;
+                const wNameHtml = wIsA ? nmA.html : nmB.html;
                 const wColor = wIsA ? 'var(--optic)' : '#67b8ff';
                 return `
                   <tr>
                     <td class="mono" style="font-size:12px;color:var(--text-dim)">${esc(m.d)}</td>
                     <td>${getTournamentName(core, m.t)}</td>
-                    <td><span class="winner-highlight" style="border-left-color:${wColor};">✓ ${esc(wName)}</span></td>
+                    <td><span class="winner-highlight" style="border-left-color:${wColor};">✓ ${wNameHtml}</span></td>
                     <td>${formatScoreChips(m.sc, true)}</td>
                   </tr>
                 `;

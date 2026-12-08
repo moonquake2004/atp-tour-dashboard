@@ -148,13 +148,13 @@ export async function renderOverview(root) {
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;">
           ${champions.slice(-8).reverse().map((ev) => {
             const wId = ev.winner?.id;
-            const cName = wId ? getPlayerName(core, wId, ev.winner.name) : { zh: ev.winner?.name || '—' };
+            const cName = wId ? getPlayerName(core, wId, ev.winner.name) : { html: esc(ev.winner?.name || '—') };
             return `
               <div class="card card-tight" style="background:var(--bg-2);box-shadow:none;">
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
                   ${avatarImg(core, wId, ev.winner?.name)}
                   <div style="min-width:0;">
-                    ${wId ? `<a href="#player/${wId}" style="font-weight:700;color:var(--text-hi);font-size:13.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🏆 ${esc(cName.zh)}</a>` : `<span style="font-weight:700;">🏆 ${esc(cName.zh)}</span>`}
+                    ${wId ? `<a href="#player/${wId}" class="bi-stack" style="font-weight:700;color:var(--text-hi);font-size:13.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🏆 ${cName.html}</a>` : `<span style="font-weight:700;">🏆 ${cName.html}</span>`}
                     <span class="mono" style="font-size:11px;color:var(--text-dim)">${esc(ev.date || '')}</span>
                   </div>
                 </div>

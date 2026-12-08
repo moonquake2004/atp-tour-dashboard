@@ -26,8 +26,8 @@ export async function renderCalendar(root) {
         <p class="section-sub">${bi('支持 2026 完整赛季与 2027 新赛季切换；标出每站官方总奖金与冠亚军估算奖金', 'Switch between 2026 & 2027 seasons; shows official prize pools & estimated payouts')}</p>
       </div>
       <div style="display:inline-flex;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:999px;padding:2px;">
-        <button type="button" class="chip-btn active" data-cal-yr="2026" style="border:none;">2026 赛季</button>
-        <button type="button" class="chip-btn" data-cal-yr="2027" style="border:none;">2027 新赛季</button>
+        <button type="button" class="chip-btn active" data-cal-yr="2026" style="border:none;">${bi('2026 赛季', '2026')}</button>
+        <button type="button" class="chip-btn" data-cal-yr="2027" style="border:none;">${bi('2027 新赛季', '2027')}</button>
       </div>
     </div>
 
@@ -72,7 +72,7 @@ export async function renderCalendar(root) {
     }
     grid.className = 'grid-3';
     grid.innerHTML = list.map((ev) => {
-      const champ = ev.winner?.id ? getPlayerName(core, ev.winner.id, ev.winner.name) : (ev.winner?.name ? { zh: ev.winner.name } : null);
+      const champ = ev.winner?.id ? getPlayerName(core, ev.winner.id, ev.winner.name) : (ev.winner?.name ? { html: esc(ev.winner.name) } : null);
       const payouts = estimateEventPayouts(ev);
       return `
         <div class="card card-tight" data-open-draw="${esc(ev.path)}" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
@@ -91,7 +91,7 @@ export async function renderCalendar(root) {
             ` : ''}
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border);font-size:12px;">
-            <span>${champ ? `🏆 <strong style="color:var(--gold)">${esc(champ.zh)}</strong>` : `<span style="color:var(--text-mute)">${ev.played ? 'Completed' : 'Scheduled'}</span>`}</span>
+            <span>${champ ? `🏆 <strong style="color:var(--gold)">${champ.html}</strong>` : `<span style="color:var(--text-mute)">${ev.played ? 'Completed' : 'Scheduled'}</span>`}</span>
             <span style="color:var(--optic);font-weight:600;">${ev.played ? bi('查看签表 →', 'Draw →') : bi('待抽签 / 详情 →', 'Pre-Draw →')}</span>
           </div>
         </div>
