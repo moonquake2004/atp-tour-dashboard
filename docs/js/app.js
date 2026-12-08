@@ -1,4 +1,4 @@
-import { avatarImg, esc, getPlayerName, getTournamentName, loadCore } from './data.js?v=20261208';
+import { avatarImg, esc, getCountryName, getPlayerName, getTournamentName, loadCore } from './data.js?v=20261208';
 import { renderAnalytics } from './views/analytics.js?v=20261208';
 import { openDrawModal, renderCalendar } from './views/calendar.js?v=20261208';
 import { renderH2H } from './views/h2h.js?v=20261208';
@@ -72,7 +72,8 @@ async function updateSearchResults(q) {
   const players = (core.rankings.players || []).filter((p) => {
     if (!query) return p.rank <= 8;
     const zh = (core.zh?.players?.[String(p.id)] || '').toLowerCase();
-    return p.name.toLowerCase().includes(query) || zh.includes(query) || String(p.country || '').toLowerCase().includes(query);
+    const zhC = (core.zh?.countries?.[p.country] || '').toLowerCase();
+    return p.name.toLowerCase().includes(query) || zh.includes(query) || String(p.country || '').toLowerCase().includes(query) || zhC.includes(query);
   }).slice(0, 8);
 
   const events = (core.calendar.events || []).filter((e) => {
@@ -89,7 +90,7 @@ async function updateSearchResults(q) {
           ${avatarImg(core, p.id, p.name)}
           <span><strong>${esc(nm.zh)}</strong> <span style="color:var(--text-dim);font-size:12px;">${esc(p.name)}</span></span>
         </span>
-        <span class="mono" style="color:var(--gold);font-size:12px;">#${p.rank} · ${esc(p.flag || p.country)}</span>
+        <span class="mono" style="color:var(--gold);font-size:12px;">#${p.rank} · ${getCountryName(core, p.country, p.flag)}</span>
       </div>
     `;
   }).join('');

@@ -5,6 +5,7 @@ import {
   esc,
   getAtpDeepLeaderboards,
   getAtpServeLeaders,
+  getCountryName,
   getPlayerName,
   loadCore,
   loadDaily,
@@ -161,7 +162,7 @@ export async function renderAnalytics(root) {
               ${avatarImg(core, lg.id, lg.name, 'avatar', lg.photo || '')}
               <div>
                 <div class="bi-stack" style="font-weight:700;font-size:15.5px;color:var(--text-hi);">${nm.html}</div>
-                <div class="mono" style="font-size:11.5px;color:var(--gold);">${esc(lg.country || '')} · ${bi('最高', 'High')} #${lg.highRank ?? 1}</div>
+                <div class="mono" style="font-size:11.5px;color:var(--gold);">${getCountryName(core, lg.country)} · ${bi('最高', 'High')} #${lg.highRank ?? 1}</div>
               </div>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--text-dim);border-top:1px solid var(--border);padding-top:8px;">

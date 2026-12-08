@@ -3,6 +3,7 @@ import {
   avatarImg,
   bi,
   esc,
+  getCountryName,
   getPlayerName,
   loadCore,
   loadRecords,
@@ -30,7 +31,7 @@ export async function renderRankings(root) {
     };
   });
 
-  const countries = [...new Set(players.map((p) => p.flag || p.country).filter(Boolean))].sort();
+  const countries = [...new Set(players.map((p) => p.country).filter(Boolean))].sort();
   let search = '';
   let countryFilter = 'ALL';
   let moveFilter = 'ALL';
@@ -65,7 +66,10 @@ export async function renderRankings(root) {
         <input id="rkSearch" class="input-control" type="text" placeholder="搜索姓名 / 中文名 / 国家…" style="min-width:220px;flex:1;" />
         <select id="rkCountry" class="select-control">
           <option value="ALL">全部国家/地区 · All Nations</option>
-          ${countries.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+          ${countries.map((c) => {
+            const zhC = core.zh?.countries?.[c];
+            return `<option value="${esc(c)}">${esc(zhC ? `${zhC} · ${c}` : c)}</option>`;
+          }).join('')}
         </select>
         <div class="chip-group">
           <button type="button" class="chip-btn active" data-move="ALL">${bi('全部', 'All')}</button>
@@ -80,7 +84,7 @@ export async function renderRankings(root) {
             <tr>
               <th data-sort="rank">#</th>
               <th data-sort="name">${bi('球员', 'Player')}</th>
-              <th data-sort="flag">${bi('国家', 'Nation')}</th>
+              <th data-sort="country">${bi('国家', 'Nation')}</th>
               <th data-sort="move">${bi('变化', 'Move')}</th>
               <th data-sort="points" style="text-align:right">${bi('积分', 'Points')}</th>
               <th data-sort="seasonPct" style="text-align:right">${bi('本季胜率', 'Season %')}</th>
@@ -143,12 +147,13 @@ export async function renderRankings(root) {
   function drawTable() {
     const q = search.trim().toLowerCase();
     const list = players.filter((p) => {
-      if (countryFilter !== 'ALL' && (p.flag || p.country) !== countryFilter) return false;
+      if (countryFilter !== 'ALL' && p.country !== countryFilter) return false;
       if (moveFilter === 'UP' && !(p.move > 0)) return false;
       if (moveFilter === 'DOWN' && !(p.move < 0)) return false;
       if (q) {
         const zh = (core.zh?.players?.[String(p.id)] || '').toLowerCase();
-        if (!p.name.toLowerCase().includes(q) && !zh.includes(q) && !String(p.country || '').toLowerCase().includes(q)) return false;
+        const zhC = (core.zh?.countries?.[p.country] || '').toLowerCase();
+        if (!p.name.toLowerCase().includes(q) && !zh.includes(q) && !String(p.country || '').toLowerCase().includes(q) && !zhC.includes(q)) return false;
       }
       return true;
     });
@@ -169,7 +174,7 @@ export async function renderRankings(root) {
         <tr>
           <td class="mono" style="font-weight:700;color:${p.rank <= 10 ? 'var(--gold)' : 'var(--text-dim)'}">${p.rank}</td>
           <td><a href="#player/${p.id}" class="player-link">${avatarImg(core, p.id, p.name)}<span class="bi-stack">${nm.html}</span></a></td>
-          <td><span class="pill pill-neutral">${esc(p.flag || p.country)}</span></td>
+          <td><span class="pill pill-neutral">${getCountryName(core, p.country, p.flag)}</span></td>
           <td>${moveBadge(p.move)}</td>
           <td class="mono" style="text-align:right;font-weight:600;color:var(--text-hi)">${num(p.points)}</td>
           <td class="mono" style="text-align:right;color:var(--optic)">${pct(p.seasonPct)}</td>

@@ -2,6 +2,7 @@ import {
   avatarImg,
   bi,
   esc,
+  getCountryName,
   getPlayerName,
   getTournamentName,
   levelBadge,
@@ -55,7 +56,7 @@ export async function renderOverview(root) {
             <div>
               <div class="no1-name">${no1Name.html}</div>
               <div style="margin-top:6px;display:flex;gap:8px;align-items:center;">
-                <span class="pill pill-gold">${esc(no1.flag || no1.country)}</span>
+                <span class="pill pill-gold">${getCountryName(core, no1.country, no1.flag)}</span>
                 ${moveBadge(no1.move)}
               </div>
             </div>

@@ -139,6 +139,16 @@ export function getPlayerName(core, id, fallbackName = '') {
   return { zh: enName, en: enName, html: `<span>${esc(enName)}</span>` };
 }
 
+export function getCountryName(core, country, flag = '') {
+  const c = String(country || '').trim();
+  const f = String(flag || '').trim();
+  const enLabel = f || c;
+  if (!c && !f) return '—';
+  const zhC = core?.zh?.countries?.[c];
+  if (zhC && zhC !== enLabel) return bi(zhC, enLabel);
+  return `<span>${esc(enLabel)}</span>`;
+}
+
 export function getTournamentName(core, name) {
   const zhName = core?.zh?.tournaments?.[name];
   if (zhName && zhName !== name) return bi(zhName, name);
@@ -166,10 +176,12 @@ export function levelBadge(lvl) {
 }
 
 export function moveBadge(move) {
-  const m = Number(move || 0);
+  if (move === null || move === undefined || move === '') return `<span class="move-flat">—</span>`;
+  const m = Number(move);
+  if (!Number.isFinite(m)) return `<span class="move-flat">—</span>`;
   if (m > 0) return `<span class="move-up">▲${m}</span>`;
   if (m < 0) return `<span class="move-down">▼${Math.abs(m)}</span>`;
-  return `<span class="move-flat">—</span>`;
+  return `<span class="move-flat" title="本周排名无变化 / No change this week">0</span>`;
 }
 
 export function formatScoreChips(scoreVal, highlightWin = true) {

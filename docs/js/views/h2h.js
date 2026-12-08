@@ -5,6 +5,7 @@ import {
   computeAtpRadarAxes,
   esc,
   formatScoreChips,
+  getCountryName,
   getPlayerName,
   getTournamentName,
   loadCore,
@@ -107,7 +108,7 @@ export async function renderH2H(root, idA = null, idB = null) {
         <a href="#player/${pa}" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           ${avatarImg(core, pa, pA.name, 'avatar avatar-lg')}
           <div class="bi-stack" style="font-weight:700;font-size:17px;color:var(--optic);">${nmA.html}</div>
-          <div class="mono" style="font-size:12px;color:var(--text-dim);">#${pA.rank ?? '—'} · ${esc(pA.flag || pA.country || '')}</div>
+          <div class="mono" style="font-size:12px;color:var(--text-dim);">#${pA.rank ?? '—'} · ${getCountryName(core, pA.country, pA.flag)}</div>
         </a>
         <div>
           <div class="mono" style="font-size:11px;letter-spacing:0.12em;color:var(--text-mute);margin-bottom:4px;">CAREER H2H</div>
@@ -119,7 +120,7 @@ export async function renderH2H(root, idA = null, idB = null) {
         <a href="#player/${pb}" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           ${avatarImg(core, pb, pB.name, 'avatar avatar-lg')}
           <div class="bi-stack" style="font-weight:700;font-size:17px;color:#67b8ff;">${nmB.html}</div>
-          <div class="mono" style="font-size:12px;color:var(--text-dim);">#${pB.rank ?? '—'} · ${esc(pB.flag || pB.country || '')}</div>
+          <div class="mono" style="font-size:12px;color:var(--text-dim);">#${pB.rank ?? '—'} · ${getCountryName(core, pB.country, pB.flag)}</div>
         </a>
       </div>
     </div>
