@@ -12,6 +12,7 @@ import {
   loadRecords,
   num,
 } from '../data.js';
+import { hydrateStudioMotion, updateChipSpringPills } from '../motion.js';
 
 const BOARD_ZH = {
   seasonWins: '赛季胜场榜',
@@ -54,7 +55,7 @@ export async function renderAnalytics(root) {
     if (tab === 'season') {
       const boards = leaderboards.boards || [];
       body.innerHTML = `<div class="grid-3">${boards.map((b) => `
-        <div class="card">
+        <div class="card studio-glass-card">
           <div class="section-head" style="margin-bottom:10px;">
             <h3 style="font-size:15.5px;color:var(--text-hi);">${bi(BOARD_ZH[b.key] || b.label, b.label)}</h3>
             <span class="mono" style="font-size:11px;color:var(--text-mute)">${esc(b.unit || '')}</span>
@@ -94,7 +95,7 @@ export async function renderAnalytics(root) {
         ['vsLefty', '🐉 左撇子克星榜', 'Win % vs Left-Handed', 'var(--indoor)'],
       ];
       body.innerHTML = `<div class="grid-3">${specs.map(([key, zh, en, color]) => `
-        <div class="card" style="border-top:2.5px solid ${color};">
+        <div class="card studio-glass-card" style="border-top:2.5px solid ${color};">
           <div class="section-head" style="margin-bottom:10px;"><h3 style="font-size:15.5px;color:var(--text-hi);">${bi(zh, en)}</h3></div>
           ${(combined[key] || []).slice(0, 10).map((r, i) => {
             const nm = getPlayerName(core, r.id, r.name);
@@ -157,7 +158,7 @@ export async function renderAnalytics(root) {
         const pctStr = w + l > 0 ? ((w / (w + l)) * 100).toFixed(1) + '%' : '—';
         const titlesCount = lg.titleCount ?? (lg.titles || []).reduce((s, x) => s + Number(x.main || 0), 0);
         return `
-          <a href="#player/${lg.id}" class="card card-tight" style="border-top:2.5px solid var(--gold);">
+          <a href="#player/${lg.id}" class="card card-tight studio-glass-card" style="border-top:2.5px solid var(--gold);">
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
               ${avatarImg(core, lg.id, lg.name, 'avatar', lg.photo || '')}
               <div>
@@ -183,7 +184,7 @@ export async function renderAnalytics(root) {
         ['careerPct', '生涯单打胜率榜', 'Career Win %', (r) => `${Number(r.value || 0).toFixed(1)}% (${r.w}-${r.l})`],
       ];
       body.innerHTML = `<div class="grid-3">${cols.map(([k, zh, en, fmt]) => `
-        <div class="card">
+        <div class="card studio-glass-card">
           <div class="section-head" style="margin-bottom:10px;"><h3 style="font-size:16px;color:var(--text-hi);">${bi(zh, en)}</h3></div>
           ${(c[k] || []).slice(0, 15).map((r, i) => {
             const nm = getPlayerName(core, r.id, r.name);
@@ -207,8 +208,9 @@ export async function renderAnalytics(root) {
     btn.addEventListener('click', () => {
       root.querySelectorAll('[data-atab]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
-      showTab(btn.dataset.atab);
+      updateChipSpringPills(root);
+      showTab(btn.dataset.atab).then(() => hydrateStudioMotion(body));
     });
   });
-  showTab('season');
+  showTab('season').then(() => hydrateStudioMotion(body));
 }

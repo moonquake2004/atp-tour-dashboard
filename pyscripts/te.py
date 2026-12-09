@@ -853,7 +853,7 @@ def parse_event_draw(doc: str, year: int) -> dict:
                     "winner": pending["player"],
                     "loser": parsed["player"],
                     "sets": pending["sets"],
-                    "score": pending["score"],
+                    "score": _build_score(pending["score"], parsed["score"]),
                 })
             pending = None
             continue

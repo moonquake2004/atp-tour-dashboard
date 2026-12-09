@@ -11,6 +11,7 @@ import {
   num,
   pct,
 } from '../data.js';
+import { updateChipSpringPills } from '../motion.js';
 
 export async function renderRankings(root) {
   const [core, records] = await Promise.all([loadCore(), loadRecords()]);
@@ -48,7 +49,7 @@ export async function renderRankings(root) {
       </div>
     </div>
 
-    <div class="card" style="margin-bottom:20px;">
+    <div class="card studio-glass-card aviation-grid" style="margin-bottom:20px;">
       <div class="section-head" style="margin-bottom:10px;">
         <h2 class="section-title" style="font-size:18px;">${bi('多球员排名 / 积分 / 胜率轨迹对比', 'Multi-Player Trajectory Comparison')}</h2>
         <div class="chip-group">
@@ -207,6 +208,7 @@ export async function renderRankings(root) {
       root.querySelectorAll('[data-move]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       moveFilter = btn.dataset.move;
+      updateChipSpringPills(root);
       drawTable();
     });
   });
@@ -215,6 +217,7 @@ export async function renderRankings(root) {
       root.querySelectorAll('[data-chart-mode]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       chartMode = btn.dataset.chartMode;
+      updateChipSpringPills(root);
       drawChart();
     });
   });

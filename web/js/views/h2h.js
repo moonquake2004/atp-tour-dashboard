@@ -13,6 +13,7 @@ import {
   loadRecords,
   pct,
 } from '../data.js';
+import { hydrateStudioMotion, odometerHTML } from '../motion.js';
 
 export async function renderH2H(root, idA = null, idB = null) {
   const [core, records, h2hData] = await Promise.all([loadCore(), loadRecords(), loadH2H()]);
@@ -103,7 +104,7 @@ export async function renderH2H(root, idA = null, idB = null) {
   const statB = records.seasonStats?.[pb] || {};
 
   document.getElementById('h2hStage').innerHTML = `
-    <div class="card" style="margin-bottom:18px;">
+    <div class="card studio-glass-card aviation-grid" style="margin-bottom:18px;">
       <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center;text-align:center;">
         <a href="#player/${pa}" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           ${avatarImg(core, pa, pA.name, 'avatar avatar-lg')}
@@ -112,10 +113,10 @@ export async function renderH2H(root, idA = null, idB = null) {
         </a>
         <div>
           <div class="mono" style="font-size:11px;letter-spacing:0.12em;color:var(--text-mute);margin-bottom:4px;">CAREER H2H</div>
-          <div class="mono" style="font-size:38px;font-weight:700;color:var(--text-hi);line-height:1;">
-            <span style="color:var(--optic)">${winsA}</span><span style="color:var(--text-mute);margin:0 6px;">:</span><span style="color:#67b8ff">${winsB}</span>
+          <div class="mono" style="font-size:44px;font-weight:700;color:var(--text-hi);line-height:1;">
+            <span style="color:var(--optic)">${odometerHTML(winsA)}</span><span style="color:var(--text-mute);margin:0 8px;">:</span><span style="color:#67b8ff">${odometerHTML(winsB)}</span>
           </div>
-          <div style="font-size:12px;color:var(--text-dim);margin-top:6px;">${winsA + winsB} ${bi('次生涯交手', 'career meetings')}</div>
+          <div style="font-size:12px;color:var(--text-dim);margin-top:6px;">${odometerHTML(winsA + winsB)} ${bi('次生涯交手', 'career meetings')}</div>
         </div>
         <a href="#player/${pb}" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
           ${avatarImg(core, pb, pB.name, 'avatar avatar-lg')}
@@ -126,11 +127,11 @@ export async function renderH2H(root, idA = null, idB = null) {
     </div>
 
     <div class="grid-2" style="margin-bottom:18px;">
-      <div class="card">
+      <div class="card studio-glass-card">
         <div class="section-head"><h2 class="section-title" style="font-size:18px;">${bi('双人五维场地叠加雷达', 'Dual 5-Axis Surface Radar')}</h2></div>
         ${renderRadarChart(axA, '#d8f236', axB, '#3b8ee8')}
       </div>
-      <div class="card">
+      <div class="card studio-glass-card">
         <div class="section-head"><h2 class="section-title" style="font-size:18px;">${bi('职业生涯全场地胜率对位', 'Career Surface Win % Comparison')}</h2></div>
         ${dualBar('室外硬地', 'Hard Court', rateOf(bioA.careerBySurface, 'Hard'), rateOf(bioB.careerBySurface, 'Hard'))}
         ${dualBar('红土场地', 'Clay Court', rateOf(bioA.careerBySurface, 'Clay'), rateOf(bioB.careerBySurface, 'Clay'))}

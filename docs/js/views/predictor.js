@@ -1,6 +1,7 @@
 import { predictAtpMatch } from '../aiPredictor.js';
 import { renderRadarChart } from '../charts.js';
 import { avatarImg, bi, esc, getPlayerName, loadCore, loadDaily, loadH2H, loadRecords } from '../data.js';
+import { hydrateStudioMotion, odometerHTML, updateChipSpringPills } from '../motion.js';
 
 export async function renderPredictor(root, idA = null, idB = null) {
   const [core, records, daily, h2hData] = await Promise.all([
@@ -81,7 +82,7 @@ export async function renderPredictor(root, idA = null, idB = null) {
     const confLabel = res.confidence === 'high' ? bi('高置信度', 'High Confidence') : res.confidence === 'medium' ? bi('中等倾向', 'Moderate Edge') : bi('五五开焦灼战', 'Toss-up');
 
     out.innerHTML = `
-      <div class="card" style="margin-bottom:18px;">
+      <div class="card studio-glass-card aviation-grid" style="margin-bottom:18px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
           <div style="display:flex;align-items:center;gap:12px;">
             ${avatarImg(core, pa, res.pA.name, 'avatar avatar-lg')}
@@ -111,14 +112,14 @@ export async function renderPredictor(root, idA = null, idB = null) {
           <div class="prob-fill-a" style="width:${res.probA}%"></div>
           <div class="prob-fill-b" style="width:${res.probB}%"></div>
         </div>
-        <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:15px;font-weight:700;">
-          <span style="color:var(--optic)">${res.probA}%</span>
-          <span style="color:#67b8ff">${res.probB}%</span>
+        <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:20px;font-weight:700;">
+          <span style="color:var(--optic)">${odometerHTML(res.probA, { suffix: '%' })}</span>
+          <span style="color:#67b8ff">${odometerHTML(res.probB, { suffix: '%' })}</span>
         </div>
       </div>
 
       <div class="grid-2">
-        <div class="card">
+        <div class="card studio-glass-card">
           <div class="section-head"><h2 class="section-title" style="font-size:18px;">${bi('AI 推理链 (Reasoning Trail)', 'Auditable Reasoning Trail')}</h2></div>
           ${res.steps.map((st, idx) => {
             const edgeBadge = st.edge === 'A'
@@ -142,12 +143,13 @@ export async function renderPredictor(root, idA = null, idB = null) {
           }).join('')}
         </div>
 
-        <div class="card">
+        <div class="card studio-glass-card">
           <div class="section-head"><h2 class="section-title" style="font-size:18px;">${bi('双人五维场地雷达', 'Dual 5-Axis Surface Radar')}</h2></div>
           ${renderRadarChart(res.radarA, '#d8f236', res.radarB, '#3b8ee8')}
         </div>
       </div>
     `;
+    hydrateStudioMotion(out);
   }
 
   selA.addEventListener('change', runPrediction);
@@ -156,13 +158,13 @@ export async function renderPredictor(root, idA = null, idB = null) {
     const t = selA.value; selA.value = selB.value; selB.value = t; runPrediction();
   });
   root.querySelectorAll('[data-psfc]').forEach((b) => b.addEventListener('click', () => {
-    root.querySelectorAll('[data-psfc]').forEach((x) => x.classList.remove('active')); b.classList.add('active'); surface = b.dataset.psfc; runPrediction();
+    root.querySelectorAll('[data-psfc]').forEach((x) => x.classList.remove('active')); b.classList.add('active'); surface = b.dataset.psfc; updateChipSpringPills(root); runPrediction();
   }));
   root.querySelectorAll('[data-plvl]').forEach((b) => b.addEventListener('click', () => {
-    root.querySelectorAll('[data-plvl]').forEach((x) => x.classList.remove('active')); b.classList.add('active'); level = b.dataset.plvl; runPrediction();
+    root.querySelectorAll('[data-plvl]').forEach((x) => x.classList.remove('active')); b.classList.add('active'); level = b.dataset.plvl; updateChipSpringPills(root); runPrediction();
   }));
   root.querySelectorAll('[data-pdep]').forEach((b) => b.addEventListener('click', () => {
-    root.querySelectorAll('[data-pdep]').forEach((x) => x.classList.remove('active')); b.classList.add('active'); depth = b.dataset.pdep; runPrediction();
+    root.querySelectorAll('[data-pdep]').forEach((x) => x.classList.remove('active')); b.classList.add('active'); depth = b.dataset.pdep; updateChipSpringPills(root); runPrediction();
   }));
 
   runPrediction();

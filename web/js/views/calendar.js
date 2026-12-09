@@ -11,6 +11,7 @@ import {
   money,
   surfaceBadge,
 } from '../data.js';
+import { hydrateStudioMotion, updateChipSpringPills } from '../motion.js';
 
 export async function renderCalendar(root) {
   const core = await loadCore();
@@ -25,9 +26,9 @@ export async function renderCalendar(root) {
         <h1 class="section-title">${bi('ATP 巡回赛赛程与交互式签表', 'ATP Tour Calendar & Draws')}</h1>
         <p class="section-sub">${bi('支持 2026 完整赛季与 2027 新赛季切换；标出每站官方总奖金与冠亚军估算奖金', 'Switch between 2026 & 2027 seasons; shows official prize pools & estimated payouts')}</p>
       </div>
-      <div style="display:inline-flex;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:999px;padding:2px;">
-        <button type="button" class="chip-btn active" data-cal-yr="2026" style="border:none;">${bi('2026 赛季', '2026')}</button>
-        <button type="button" class="chip-btn" data-cal-yr="2027" style="border:none;">${bi('2027 新赛季', '2027')}</button>
+      <div class="chip-group">
+        <button type="button" class="chip-btn active" data-cal-yr="2026">${bi('2026 赛季', '2026')}</button>
+        <button type="button" class="chip-btn" data-cal-yr="2027">${bi('2027 新赛季', '2027')}</button>
       </div>
     </div>
 
@@ -75,7 +76,7 @@ export async function renderCalendar(root) {
       const champ = ev.winner?.id ? getPlayerName(core, ev.winner.id, ev.winner.name) : (ev.winner?.name ? { html: esc(ev.winner.name) } : null);
       const payouts = estimateEventPayouts(ev);
       return `
-        <div class="card card-tight" data-open-draw="${esc(ev.path)}" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+        <div class="card card-tight studio-glass-card" data-open-draw="${esc(ev.path)}" style="cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
               ${levelBadge(ev.level)}
@@ -101,17 +102,18 @@ export async function renderCalendar(root) {
     grid.querySelectorAll('[data-open-draw]').forEach((el) => {
       el.addEventListener('click', () => openDrawModal(core, el.dataset.openDraw));
     });
+    hydrateStudioMotion(grid);
   }
 
   document.getElementById('evSearch').addEventListener('input', (e) => { q = e.target.value; draw(); });
   root.querySelectorAll('[data-esfc]').forEach((btn) => btn.addEventListener('click', () => {
-    root.querySelectorAll('[data-esfc]').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); sfcFilter = btn.dataset.esfc; draw();
+    root.querySelectorAll('[data-esfc]').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); sfcFilter = btn.dataset.esfc; updateChipSpringPills(root); draw();
   }));
   root.querySelectorAll('[data-est]').forEach((btn) => btn.addEventListener('click', () => {
-    root.querySelectorAll('[data-est]').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); statusFilter = btn.dataset.est; draw();
+    root.querySelectorAll('[data-est]').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); statusFilter = btn.dataset.est; updateChipSpringPills(root); draw();
   }));
   root.querySelectorAll('[data-cal-yr]').forEach((btn) => btn.addEventListener('click', () => {
-    root.querySelectorAll('[data-cal-yr]').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); activeYear = Number(btn.dataset.calYr); draw();
+    root.querySelectorAll('[data-cal-yr]').forEach((b) => b.classList.remove('active')); btn.classList.add('active'); activeYear = Number(btn.dataset.calYr); updateChipSpringPills(root); draw();
   }));
   draw();
 }
@@ -239,6 +241,7 @@ export async function openDrawModal(core, eventPath) {
     }
 
     body.querySelectorAll('[data-dmode]').forEach((btn) => btn.addEventListener('click', () => { viewMode = btn.dataset.dmode; renderModalContent(); }));
+    hydrateStudioMotion(body);
   }
 
   renderModalContent();

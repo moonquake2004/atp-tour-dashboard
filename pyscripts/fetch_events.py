@@ -55,6 +55,15 @@ def main() -> int:
         if not last:
             return False
         rounds = {r.get("code") for r in stored.get("rounds") or []}
+        # If stored draw only has single-sided/degraded scores (no "-" in any set score), refresh it.
+        has_full_score = any(
+            "-" in str(tok)
+            for rnd in (stored.get("rounds") or [])
+            for m in (rnd.get("matches") or [])
+            for tok in (m.get("score") or [])
+        )
+        if not has_full_score and stored.get("rounds"):
+            return True
         # The event is over but the stored bracket never reached a final, which
         # means it was captured mid-tournament and its last rounds are missing.
         if last < today and "F" not in rounds:

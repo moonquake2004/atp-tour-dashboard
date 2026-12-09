@@ -15,17 +15,21 @@ frontend built with zero-dependency **vanilla ES modules + custom SVG telemetry*
 ## Interactive Data Center (`web/` & `docs/`)
 
 The dashboard uses progressive lazy-loading over the committed `/data/*.json` snapshots, featuring
-a Championship Hardcourt Broadcast UI, instant `⌘K` / `/` global search, and live `双语 / 中文 / EN` switching:
+a **Studio UI Motion** Championship Hardcourt Broadcast UI (`web/js/motion.js`), mobile-responsive
+390px+ layout, instant `⌘K` / `/` global search, bilingual country localization, and live `双语 / 中文 / EN` switching:
+
+- **Tactile Motion & Geometry (`studio-ui-motion`):** Zero-rerender 3D spring-tilt glass cards with pointer specular highlights, vertical mechanical `0–9` odometers, shared-layout sliding spring pills for navigation and filters, animated SVG radial gauges, and `prefers-reduced-motion` support.
+- **Complete Paired Match Scores:** Tournament draws, daily match logs, and H2H timelines parse full paired set scores and tiebreak points (e.g. `6-7(4) 6-3 6-2`).
 
 | View | 中文 | Contents |
 | --- | --- | --- |
-| `#overview` | 总览 | World No.1 spotlight, season KPIs, Top 10 table, and recent champions wall |
-| `#rankings` | 排名战力 | Top 300 searchable/sortable rankings + animated multi-season win % trajectory chart |
-| `#players` | 球员实验室 | 5-axis surface & pedigree radar, season win % chart, surface splits, and 2026 match log |
-| `#h2h` | 交手对比 | Any-vs-Any Top 300 H2H lab, dual 5-axis radar overlay, surface bars, and meeting timeline |
+| `#overview` | 总览 | 12-col Hero Command Stage, Fanned Top-3 Contenders Stack, World No.1 spotlight, 2×2 concentric telemetry matrix with radial gauges, Top 10 table, and recent champions wall |
+| `#rankings` | 排名战力 | Top 300 searchable/sortable rankings with bilingual nations + animated multi-season rank, points, and win % trajectory chart |
+| `#players` | 球员实验室 | 5-axis surface & pedigree radar, season win % & ranking trajectories, Grand Slam & Titles honour wall, surface splits, and 2026 match log |
+| `#h2h` | 交手对比 | Any-vs-Any Top 300 H2H lab, dual 5-axis radar overlay, serve/return telemetry, surface bars, and meeting timeline |
 | `#predict` | AI 预测 | Multi-factor ATP match predictor (Bo5 Grand Slam & Bo3 Tour) with auditable 5-step reasoning trail |
-| `#analytics` | 深度榜单 | 9 official surface/season boards, Deep Telemetry (Tiebreak %, Decider %, Comeback %, Bagels, vs Top 10, vs Lefties), Form Index & Streaks, and 18 ATP Legends Vault |
-| `#calendar` | 赛程签表 | Filterable tour calendar with official prize pools, estimated payouts, and interactive `QF→SF→F` bracket trees with Champion Path highlighting |
+| `#analytics` | 深度榜单 | 9 official surface/season boards, Deep Telemetry (Hold+Break, Ace/DF, Tiebreak %, Decider %, Comeback %, Bagels, vs Top 10, vs Lefties), Form Index & Streaks, Career Leaders, and 18 ATP Legends Vault |
+| `#calendar` | 赛程签表 | 2026/2027 tour calendar with official prize pools, estimated payouts, and interactive `QF→SF→F` bracket trees with Champion Path highlighting |
 
 > The legacy Python static HTML generator (`pyscripts/build_site.py`) and local SQLite exporter (`pyscripts/export_sqlite.py` → `data/atp_tour.db`) remain available in `pyscripts/`.
 

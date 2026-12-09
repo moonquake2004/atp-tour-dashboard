@@ -1,11 +1,12 @@
-import { avatarImg, esc, getCountryName, getPlayerName, getTournamentName, loadCore } from './data.js?v=20261208';
-import { renderAnalytics } from './views/analytics.js?v=20261208';
-import { openDrawModal, renderCalendar } from './views/calendar.js?v=20261208';
-import { renderH2H } from './views/h2h.js?v=20261208';
-import { renderOverview } from './views/overview.js?v=20261208';
-import { renderPlayers } from './views/players.js?v=20261208';
-import { renderPredictor } from './views/predictor.js?v=20261208';
-import { renderRankings } from './views/rankings.js?v=20261208';
+import { avatarImg, esc, getCountryName, getPlayerName, getTournamentName, loadCore } from './data.js?v=20261209';
+import { hydrateStudioMotion, updateNavSpringPill } from './motion.js?v=20261209';
+import { renderAnalytics } from './views/analytics.js?v=20261209';
+import { openDrawModal, renderCalendar } from './views/calendar.js?v=20261209';
+import { renderH2H } from './views/h2h.js?v=20261209';
+import { renderOverview } from './views/overview.js?v=20261209';
+import { renderPlayers } from './views/players.js?v=20261209';
+import { renderPredictor } from './views/predictor.js?v=20261209';
+import { renderRankings } from './views/rankings.js?v=20261209';
 
 const root = document.getElementById('appRoot');
 
@@ -33,6 +34,7 @@ async function route() {
     const isPlayerRoute = view === 'player' && target === 'players';
     el.classList.toggle('active', target === view || isPlayerRoute);
   });
+  updateNavSpringPill(document.querySelector('.main-nav'));
   if (mobileNav) mobileNav.hidden = true;
 
   root.innerHTML = `<div class="boot-skeleton"><div class="spinner"></div><p>Loading ${esc(view)}…</p></div>`;
@@ -47,6 +49,8 @@ async function route() {
     else if (view === 'analytics') await renderAnalytics(root);
     else if (view === 'calendar') await renderCalendar(root);
     else await renderOverview(root);
+    hydrateStudioMotion(root);
+    requestAnimationFrame(() => updateNavSpringPill(document.querySelector('.main-nav')));
   } catch (err) {
     console.error(err);
     root.innerHTML = `<div class="card"><h2 style="color:var(--danger)">加载失败 · Load Error</h2><p class="section-sub" style="margin-top:8px;">${esc(err.message)}</p></div>`;
@@ -54,6 +58,7 @@ async function route() {
 }
 
 window.addEventListener('hashchange', route);
+window.addEventListener('resize', () => updateNavSpringPill(document.querySelector('.main-nav')));
 
 const searchModal = document.getElementById('searchModal');
 const searchInput = document.getElementById('globalSearchInput');

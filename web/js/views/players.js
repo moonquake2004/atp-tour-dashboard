@@ -16,6 +16,7 @@ import {
   num,
   surfaceBadge,
 } from '../data.js';
+import { hydrateStudioMotion, odometerHTML, updateChipSpringPills } from '../motion.js';
 
 export async function renderPlayers(root, playerId = null) {
   const [core, records] = await Promise.all([loadCore(), loadRecords()]);
@@ -63,7 +64,7 @@ export async function renderPlayers(root, playerId = null) {
     const tot = Number(s.w || 0) + Number(s.l || 0);
     const rate = tot ? ((Number(s.w) / tot) * 100).toFixed(1) + '%' : '—';
     return `
-      <div class="kpi-card" style="--kpi-color:var(--${cls})">
+      <div class="kpi-card studio-glass-card" style="--kpi-color:var(--${cls})">
         <div class="kpi-label">${bi(zh, en)}</div>
         <div class="kpi-val">${rate}</div>
         <div class="kpi-sub">${s.w}W - ${s.l}L (${tot})</div>
@@ -77,7 +78,7 @@ export async function renderPlayers(root, playerId = null) {
       <a href="#h2h/${pid}/${pid === 'zverev-6f768' ? 'alcaraz-5ab70' : 'zverev-6f768'}" class="pill pill-optic">${bi('进入 H2H 交手对比 →', 'Compare in H2H Lab →')}</a>
     </div>
 
-    <section class="card" style="margin-bottom:18px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px;align-items:center;">
+    <section class="card studio-glass-card aviation-grid" style="margin-bottom:18px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px;align-items:center;">
       <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
         ${avatarImg(core, pid, bio?.name || rankObj?.name, 'avatar avatar-xl', bio?.photo || '')}
         <div>
@@ -95,9 +96,9 @@ export async function renderPlayers(root, playerId = null) {
 
       <div style="display:grid;grid-template-columns:repeat(4,minmax(90px,1fr));gap:14px;text-align:right;">
         <div><div class="no1-stat-label">${bi('最高排名', 'Career High')}</div><div class="no1-stat-val">#${bio?.highRank ?? '—'}</div></div>
-        <div><div class="no1-stat-label">${bi('生涯冠军', 'Titles')}</div><div class="no1-stat-val" style="color:var(--gold)">${num(titlesCount)}</div></div>
+        <div><div class="no1-stat-label">${bi('生涯冠军', 'Titles')}</div><div class="no1-stat-val" style="color:var(--gold)">${odometerHTML(num(titlesCount))}</div></div>
         <div><div class="no1-stat-label">${bi('生涯战绩', 'Career W-L')}</div><div class="no1-stat-val">${bio?.career ? `${bio.career.w}-${bio.career.l}` : '—'}</div></div>
-        <div><div class="no1-stat-label">${bi('世界积分', 'Points')}</div><div class="no1-stat-val">${num(rankObj?.points)}</div></div>
+        <div><div class="no1-stat-label">${bi('世界积分', 'Points')}</div><div class="no1-stat-val">${rankObj?.points != null ? odometerHTML(num(rankObj.points)) : '—'}</div></div>
       </div>
     </section>
 
@@ -291,7 +292,7 @@ function renderDirectory(root, core, players) {
       const nm = getPlayerName(core, p.id, p.name);
       const tCount = (core.titles[String(p.id)] || []).length;
       return `
-        <a href="#player/${p.id}" class="card card-tight" style="display:flex;align-items:center;gap:12px;">
+        <a href="#player/${p.id}" class="card card-tight studio-glass-card" style="display:flex;align-items:center;gap:12px;">
           ${avatarImg(core, p.id, p.name)}
           <div style="min-width:0;flex:1;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
@@ -304,6 +305,7 @@ function renderDirectory(root, core, players) {
         </a>
       `;
     }).join('');
+    hydrateStudioMotion(document.getElementById('playerCardsGrid'));
   }
 
   document.getElementById('plSearch').addEventListener('input', (e) => { q = e.target.value; draw(); });
@@ -312,6 +314,7 @@ function renderDirectory(root, core, players) {
       root.querySelectorAll('[data-hand]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       handFilter = btn.dataset.hand;
+      updateChipSpringPills(root);
       draw();
     });
   });
