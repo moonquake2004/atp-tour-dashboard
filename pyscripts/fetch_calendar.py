@@ -1,64 +1,113 @@
 #!/usr/bin/env python3
 """
-Fetch the ATP tour calendar.
+Fetch and merge the ATP tour calendar via ESPN's public scoreboard API.
 
-One page lists the whole season: every tournament with its date, surface, prize
-money, draw size and singles champion, including events that have not been played
-yet.  That makes it the authoritative calendar — the day-by-day results crawl can
-only see tournaments that already have results.
+Preserves existing calendar metadata (surfaces, prize money, legacy paths)
+and merges newly scheduled or completed tournaments from ESPN.
 
     python3 pyscripts/fetch_calendar.py
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
 
-import te
-from wtalib import log, write_json
-
-LEVEL_FROM_TYPE = {"main": "ATP Tour", "lower": "Challenger", "exhibitions": "Exhibition"}
+import espn_atp
+from wtalib import log, read_json, write_json
 
 SLAM_SLUGS = {"australian-open", "french-open", "wimbledon", "us-open"}
 
 
+def _slugify(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-") or "atp-event"
+
+
+def _level_from_event(ev: dict, slug: str) -> str:
+    if ev.get("major") or slug in SLAM_SLUGS or any(s in slug for s in SLAM_SLUGS):
+        return "Grand Slam"
+    if "finals" in slug or "next-gen" in slug:
+        return "Tour Finals"
+    if any(k in slug for k in ("davis-cup", "united-cup", "laver-cup")):
+        return "Team Cup"
+    return "ATP Tour"
+
+
 def main() -> int:
-    log("calendar", "Fetching the ATP tour calendar…")
+    log("calendar", "Refreshing the ATP tour calendar via ESPN API…")
 
-    events = te.parse_calendar(te.get(te.CALENDAR_BASE))
-    if not events:
-        raise SystemExit("calendar page returned no events")
-
-    for event in events:
-        slug = event["path"].strip("/").split("/")[0]
-        if slug in SLAM_SLUGS:
-            event["level"] = "Grand Slam"
-        elif slug in ("masters-cup", "atp-finals", "next-gen-finals"):
-            event["level"] = "Tour Finals"
-        elif slug.startswith(("davis-cup", "united-cup", "atp-cup")):
-            event["level"] = "Team Cup"
-        else:
-            event["level"] = LEVEL_FROM_TYPE.get(event["type"], "ATP Tour")
-        event["slug"] = slug
-
-    # One entry per tournament-season, newest first.
+    existing = read_json("calendar.json", {"events": []}) or {"events": []}
     by_path: dict[str, dict] = {}
-    for event in events:
-        by_path.setdefault(event["path"], event)
+    by_key: dict[tuple[str, str], str] = {}
 
+    for ev in existing.get("events", []):
+        path = ev.get("path") or ""
+        if not path:
+            continue
+        by_path[path] = ev
+        key = (re.sub(r"[^a-z0-9]", "", (ev.get("name") or "").lower()), (ev.get("date") or "")[:7])
+        by_key[key] = path
+
+    today = datetime.now(timezone.utc).date()
+    start = (today - timedelta(days=21)).isoformat()
+    end = (today + timedelta(days=45)).isoformat()
+    espn_events = espn_atp.fetch_scoreboard(start, end)
+
+    added = 0
+    for ev in espn_events:
+        name = (ev.get("name") or "").strip()
+        ev_date = (ev.get("date") or "")[:10]
+        if not name or not ev_date:
+            continue
+        year = int(ev_date[:4])
+        slug = _slugify(name)
+        key = (re.sub(r"[^a-z0-9]", "", name.lower()), ev_date[:7])
+        path = by_key.get(key) or f"/{slug}/{year}/atp-men/"
+        played = (ev.get("status") or {}).get("type", {}).get("state") == "post"
+
+        winner = ""
+        for g in ev.get("groupings") or []:
+            if "singles" in (g.get("grouping", {}).get("slug") or "").lower():
+                for c in g.get("competitions") or []:
+                    if espn_atp.map_round((c.get("round") or {}).get("displayName") or "") == "F":
+                        for comp in c.get("competitors") or []:
+                            if comp.get("winner"):
+                                winner = (comp.get("athlete") or {}).get("displayName") or ""
+
+        if path in by_path:
+            cur = by_path[path]
+            cur["played"] = cur.get("played") or played
+            if winner and not cur.get("winner"):
+                cur["winner"] = winner
+            cur["espnId"] = str(ev.get("id") or cur.get("espnId") or "")
+        else:
+            by_path[path] = {
+                "path": path,
+                "slug": slug,
+                "name": name,
+                "date": ev_date,
+                "year": year,
+                "surface": "",
+                "prize": "",
+                "level": _level_from_event(ev, slug),
+                "type": "main",
+                "played": played,
+                "winner": winner,
+                "espnId": str(ev.get("id") or ""),
+            }
+            added += 1
+
+    events = sorted(by_path.values(), key=lambda e: (e.get("date") or "", e.get("name") or ""))
     write_json("data/calendar.json", {
-        "source": "Tennis Explorer (ATP tour calendar)",
-        "sourceUrl": te.BASE + te.CALENDAR_BASE,
+        "source": "ESPN ATP Scoreboard API (merged with historical calendar)",
+        "sourceUrl": espn_atp.SCOREBOARD_URL,
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-        "events": sorted(by_path.values(), key=lambda e: (e["date"], e["name"])),
+        "events": events,
     })
 
-    played = sum(1 for e in by_path.values() if e["played"])
-    upcoming = len(by_path) - played
-    by_level: dict[str, int] = {}
-    for event in by_path.values():
-        by_level[event["level"]] = by_level.get(event["level"], 0) + 1
-    log("calendar", f"Done — {len(by_path)} events ({played} played, {upcoming} scheduled) {by_level}")
+    played_cnt = sum(1 for e in events if e.get("played"))
+    upcoming = len(events) - played_cnt
+    log("calendar", f"Done — {len(events)} events ({added} new, {played_cnt} played, {upcoming} scheduled)")
     return 0
 
 

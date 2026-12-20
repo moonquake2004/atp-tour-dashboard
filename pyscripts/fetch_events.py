@@ -1,29 +1,73 @@
 #!/usr/bin/env python3
 """
-Fetch each event's complete singles draw.
+Update ATP tournament draws via ESPN's public scoreboard API.
 
-The daily results crawl records who played whom, but not the round.  A
-tournament's own page carries the full draw with round codes and titles
-("1. round" … "final"), which is what the event pages need.
+Preserves all existing draws in data/event-matches.json and updates recent or
+newly added ESPN-backed tournaments without failing on retired legacy paths.
 
     python3 pyscripts/fetch_events.py
 """
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, timedelta
 
-import te
+import espn_atp
 from generate_data import EXHIBITION_MARKERS
 from wtalib import env_int, log, read_json, write_json
 
-WORKERS = env_int("ATP_EVENT_WORKERS", 2)
 LIMIT = env_int("ATP_EVENT_LIMIT", 400)
-# Draws captured while an event was still running are incomplete, and a stored
-# draw was never re-fetched.  Anything that played inside this window is re-read
-# so its later rounds (and the completed bracket) land once they exist.
 RECENT_DAYS = env_int("ATP_EVENT_RECENT_DAYS", 10)
+
+ROUND_TITLES = {
+    "F": "Final", "SF": "Semifinals", "QF": "Quarterfinals",
+    "4R": "Round of 16", "3R": "Round of 32", "2R": "Round of 64", "1R": "Round of 128",
+    "RR": "Round Robin", "Q3": "Qualifying 3rd", "Q2": "Qualifying 2nd", "Q1": "Qualifying 1st",
+}
+ROUND_ORDER = ["F", "SF", "QF", "4R", "3R", "2R", "1R", "RR", "Q3", "Q2", "Q1"]
+ROUND_ORDERS = {"F": 9, "SF": 8, "QF": 7, "4R": 6, "3R": 5, "2R": 4, "1R": 3, "RR": 2, "Q3": 1, "Q2": 1, "Q1": 1}
+
+
+def _build_draw_from_espn(ev: dict, lookup: dict[str, dict]) -> list[dict]:
+    by_code: dict[str, list[dict]] = {}
+    ev_date = (ev.get("date") or "")[:10]
+    for g in ev.get("groupings") or []:
+        g_slug = (g.get("grouping", {}).get("slug") or "").lower()
+        if "singles" not in g_slug or "double" in g_slug:
+            continue
+        for comp in g.get("competitions") or []:
+            if ((comp.get("status") or {}).get("type") or {}).get("state") != "post":
+                continue
+            competitors = comp.get("competitors") or []
+            if len(competitors) != 2:
+                continue
+            winners = [c for c in competitors if c.get("winner")]
+            losers = [c for c in competitors if not c.get("winner")]
+            if len(winners) != 1 or len(losers) != 1:
+                continue
+            w_comp, l_comp = winners[0], losers[0]
+            w_ath = w_comp.get("athlete") or {}
+            l_ath = l_comp.get("athlete") or {}
+            score = espn_atp.format_linescores(w_comp.get("linescores") or [], l_comp.get("linescores") or [])
+            if not score:
+                continue
+            code = espn_atp.map_round((comp.get("round") or {}).get("displayName") or "")
+            w_res = espn_atp.resolve_player((w_ath.get("displayName") or "").strip(), str(w_ath.get("id") or ""), lookup=lookup)
+            l_res = espn_atp.resolve_player((l_ath.get("displayName") or "").strip(), str(l_ath.get("id") or ""), lookup=lookup)
+            by_code.setdefault(code, []).append({
+                "date": (comp.get("date") or comp.get("startDate") or ev_date)[:10],
+                "time": (comp.get("date") or comp.get("startDate") or "")[11:16],
+                "winner": {"id": w_res["id"], "slug": w_res["slug"], "name": w_res["name"], "seed": ""},
+                "loser": {"id": l_res["id"], "slug": l_res["slug"], "name": l_res["name"], "seed": ""},
+                "sets": len(score),
+                "score": score,
+            })
+
+    rounds = []
+    for code in ROUND_ORDER:
+        if code in by_code:
+            rounds.append({"code": code, "title": ROUND_TITLES.get(code, code), "order": ROUND_ORDERS.get(code, 0), "matches": by_code[code]})
+    return rounds
 
 
 def main() -> int:
@@ -32,9 +76,6 @@ def main() -> int:
         raise SystemExit("no tournaments — run fetch_results.py first")
 
     existing: dict = read_json("event-matches.json", {}) or {}
-    # Only events that actually had matches are worth a page.  Exhibition series
-    # are excluded: the site does not publish their pages, and their source pages
-    # fail persistently, so crawling them only adds failed requests every run.
     wanted = [
         t for t in tournaments.values()
         if t.get("matches")
@@ -43,93 +84,45 @@ def main() -> int:
     wanted.sort(key=lambda t: (t["year"], t["dates"][0] if t.get("dates") else ""), reverse=True)
     wanted = wanted[:LIMIT]
 
-    today = date.today().isoformat()
     recent_cutoff = (date.today() - timedelta(days=RECENT_DAYS)).isoformat()
-
-    def _needs_fetch(event: dict) -> bool:
-        stored = existing.get(event["path"])
-        if not stored:
-            return True
-        dates = event.get("dates") or []
-        last = max(dates) if dates else ""
-        if not last:
-            return False
-        rounds = {r.get("code") for r in stored.get("rounds") or []}
-        # If stored draw only has single-sided/degraded scores (no "-" in any set score), refresh it.
-        has_full_score = any(
-            "-" in str(tok)
-            for rnd in (stored.get("rounds") or [])
-            for m in (rnd.get("matches") or [])
-            for tok in (m.get("score") or [])
-        )
-        if not has_full_score and stored.get("rounds"):
-            return True
-        # The event is over but the stored bracket never reached a final, which
-        # means it was captured mid-tournament and its last rounds are missing.
-        if last < today and "F" not in rounds:
-            return True
-        # Still in play, or finished so recently that rounds may still be landing.
-        return last >= recent_cutoff
-
-    todo = [t for t in wanted if _needs_fetch(t)]
+    todo = [
+        t for t in wanted
+        if t.get("espnId") and (t["path"] not in existing or (max(t.get("dates") or [""]) >= recent_cutoff))
+    ]
     if not todo:
         log("events", f"Nothing to fetch — all {len(existing)} draws already stored and current.")
         return 0
-    log("events", f"Fetching/freshening {len(todo)} draws "
-                  f"({sum(1 for t in todo if t['path'] in existing)} refreshes)…")
 
-    failures = 0
-
-    def handle(event: dict) -> None:
-        doc = te.get(event["path"])
-        draw = te.parse_event_draw(doc, event["year"])
-        if not draw["rounds"]:
-            raise RuntimeError("no draw found")
-        # The event page is the only place the surface and prize money appear.
-        meta = te.parse_event_meta(doc)
-        total = sum(len(r["matches"]) for r in draw["rounds"].values())
-        existing[event["path"]] = {
-            "path": event["path"],
-            "name": event["name"],
-            "year": event["year"],
-            "level": event.get("level") or "",
-            "surface": meta.get("surface") or event.get("surface") or "",
-            "prize": meta.get("prize"),
-            "currency": meta.get("currency") or "",
-            "country": meta.get("country") or "",
-            "flag": event.get("flag") or "",
-            "dates": event.get("dates") or [],
-            "rounds": [
-                {"code": code,
-                 "label": rnd["label"],
-                 "order": rnd["order"],
-                 "title": rnd["title"],
-                 "matches": rnd["matches"]}
-                for code, rnd in draw["rounds"].items()
-            ],
-            "players": draw["players"],
-            "total": total,
+    log("events", f"Updating {len(todo)} ESPN-backed draws…")
+    lookup = espn_atp.build_player_lookup()
+    updated = 0
+    for t in todo:
+        dates = sorted(t.get("dates") or [])
+        if not dates:
+            continue
+        espn_events = espn_atp.fetch_scoreboard(dates[0], dates[-1])
+        match_ev = next((e for e in espn_events if str(e.get("id") or "") == str(t.get("espnId"))), None)
+        if not match_ev:
+            continue
+        rounds = _build_draw_from_espn(match_ev, lookup)
+        if not rounds:
+            continue
+        total = sum(len(r["matches"]) for r in rounds)
+        existing[t["path"]] = {
+            "path": t["path"],
+            "name": t["name"],
+            "year": t["year"],
+            "level": t["level"],
+            "surface": t.get("surface") or "",
+            "prize": t.get("prize") or "",
+            "dates": dates,
+            "matches": total,
+            "rounds": rounds,
         }
-
-    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        futures = {pool.submit(handle, e): e for e in todo}
-        done = 0
-        for future in as_completed(futures):
-            event = futures[future]
-            try:
-                future.result()
-            except Exception as err:  # noqa: BLE001
-                failures += 1
-                print(f"  ! {event['name']} {event['year']}: {err}")
-            done += 1
-            if done % 20 == 0:
-                log("events", f"{done}/{len(todo)}…")
-                write_json("data/event-matches.json", {k: existing[k] for k in sorted(existing)})
+        updated += 1
 
     write_json("data/event-matches.json", {k: existing[k] for k in sorted(existing)})
-    matches = sum(v["total"] for v in existing.values())
-    log("events", f"Done — {len(existing)} draws, {matches} matches"
-                  + (f", {failures} failures" if failures else ""))
+    log("events", f"Done — {len(existing)} draws stored ({updated} updated).")
     return 0
 
 

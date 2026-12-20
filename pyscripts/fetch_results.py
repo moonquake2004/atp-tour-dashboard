@@ -1,34 +1,101 @@
 #!/usr/bin/env python3
 """
-Crawl the tour day by day to build the calendar and the season results.
+Crawl pending ATP tour days via ESPN's public scoreboard API.
 
-Tennis Explorer publishes, per day, every completed match across every tournament
-in play, grouped under a heading that carries the event name, its country flag,
-its surface and a link to the event's draw page.  Walking the days therefore
-yields both the calendar and a complete result set — including the qualifying and
-lower-tier events that no ranked player's own log would reveal.
+Preserves existing daily results in data/results-daily.json and fetches any
+missing dates from the last stored day up to today.
 
     python3 pyscripts/fetch_results.py
 """
 
 from __future__ import annotations
 
-import calendar
+import re
 from datetime import date, datetime, timedelta, timezone
 
-import te
+import espn_atp
 from wtalib import env_int, log, read_json, write_json
 
-# One season by default: that is what the site is built against and what the
-# published dataset contains.  Defaulting to two quietly doubled the crawl (and
-# the committed data) whenever this ran outside the weekly job, which pins it too.
 SEASONS = env_int("ATP_RESULT_SEASONS", 1)
 SEASON = env_int("ATP_SEASON", datetime.now(timezone.utc).year)
 TODAY = datetime.now(timezone.utc).date()
 
-# Levels are inferred from the event slug, because the daily listing does not
-# carry a level column.  Grand Slams and the tour's own naming do.
 SLAM_SLUGS = {"australian-open", "french-open", "wimbledon", "us-open"}
+
+
+def _slugify(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-") or "atp-event"
+
+
+def _parse_espn_matches(events: list[dict], lookup: dict[str, dict]) -> dict[str, dict]:
+    """Group completed Men's Singles ESPN competitions by YYYY-MM-DD."""
+    by_day: dict[str, dict] = {}
+    for ev in events:
+        ev_name = (ev.get("name") or "").strip()
+        ev_date = (ev.get("date") or "")[:10]
+        year = int(ev_date[:4]) if len(ev_date) >= 4 else TODAY.year
+        slug = _slugify(ev_name)
+        path = f"/{slug}/{year}/atp-men/"
+        espn_id = str(ev.get("id") or "")
+
+        for g in ev.get("groupings") or []:
+            g_slug = (g.get("grouping", {}).get("slug") or "").lower()
+            if "singles" not in g_slug or "double" in g_slug:
+                continue
+            for comp in g.get("competitions") or []:
+                status_type = (comp.get("status") or {}).get("type") or {}
+                if status_type.get("state") != "post":
+                    continue
+                competitors = comp.get("competitors") or []
+                if len(competitors) != 2:
+                    continue
+                winners = [c for c in competitors if c.get("winner")]
+                losers = [c for c in competitors if not c.get("winner")]
+                if len(winners) != 1 or len(losers) != 1:
+                    continue
+                w_comp, l_comp = winners[0], losers[0]
+                w_ath = w_comp.get("athlete") or {}
+                l_ath = l_comp.get("athlete") or {}
+                w_name = (w_ath.get("displayName") or "").strip()
+                l_name = (l_ath.get("displayName") or "").strip()
+                if not w_name or not l_name:
+                    continue
+
+                score = espn_atp.format_linescores(w_comp.get("linescores") or [], l_comp.get("linescores") or [])
+                if not score:
+                    detail = (status_type.get("shortDetail") or status_type.get("description") or "").upper()
+                    if "WALKOVER" in detail or "W/O" in detail:
+                        score = ["W/O"]
+                    elif "RET" in detail:
+                        score = ["RET"]
+                    else:
+                        continue
+
+                mday = (comp.get("date") or comp.get("startDate") or ev_date)[:10]
+                mtime = (comp.get("date") or comp.get("startDate") or "")[11:16]
+                w_res = espn_atp.resolve_player(w_name, str(w_ath.get("id") or ""), lookup=lookup)
+                l_res = espn_atp.resolve_player(l_name, str(l_ath.get("id") or ""), lookup=lookup)
+
+                day_bucket = by_day.setdefault(mday, {"tournaments": {}, "matches": []})
+                t_info = day_bucket["tournaments"].setdefault(path, {
+                    "path": path,
+                    "name": ev_name,
+                    "flag": "",
+                    "surface": "",
+                    "matches": 0,
+                    "espnId": espn_id,
+                })
+                t_info["matches"] += 1
+                day_bucket["matches"].append({
+                    "winner": {"id": w_res["id"], "slug": w_res["slug"], "name": w_res["name"], "seed": ""},
+                    "loser": {"id": l_res["id"], "slug": l_res["slug"], "name": l_res["name"], "seed": ""},
+                    "sets": len(score),
+                    "score": score,
+                    "tournament": ev_name,
+                    "tournamentPath": path,
+                    "time": mtime,
+                })
+    return by_day
 
 
 def main() -> int:
@@ -45,19 +112,27 @@ def main() -> int:
             cursor += timedelta(days=1)
 
     pending = [d for d in days if d not in store]
-    log("results", f"{len(days)} days in range, {len(pending)} still to fetch (resuming).")
+    log("results", f"{len(days)} days in range, {len(pending)} still to fetch (resuming via ESPN API).")
     if not pending:
         _summarise(store, tournaments)
         return 0
 
-    for index, day in enumerate(pending, start=1):
-        year, month, dom = (int(x) for x in day.split("-"))
-        doc = te.get(f"{te.RESULTS_BASE}?type=atp-single&year={year}&month={month:02d}&day={dom:02d}")
-        parsed = te.parse_results_day(doc)
-        store[day] = {
-            "tournaments": parsed["tournaments"],
-            "matches": parsed["matches"],
-        }
+    lookup = espn_atp.build_player_lookup()
+    # Fetch pending date range in 7-day chunks from ESPN scoreboard.
+    chunk_start = date.fromisoformat(pending[0])
+    last_day = date.fromisoformat(pending[-1])
+    parsed_by_day: dict[str, dict] = {}
+    while chunk_start <= last_day:
+        chunk_end = min(chunk_start + timedelta(days=6), last_day)
+        events = espn_atp.fetch_scoreboard(chunk_start.isoformat(), chunk_end.isoformat())
+        chunk_parsed = _parse_espn_matches(events, lookup)
+        parsed_by_day.update(chunk_parsed)
+        chunk_start = chunk_end + timedelta(days=1)
+
+    for day in pending:
+        parsed = parsed_by_day.get(day, {"tournaments": {}, "matches": []})
+        store[day] = parsed
+        year = int(day[:4])
         for path, event in parsed["tournaments"].items():
             entry = tournaments.setdefault(path, {
                 "path": path,
@@ -68,16 +143,13 @@ def main() -> int:
                 "dates": [],
                 "matches": 0,
                 "level": _level(path),
+                "espnId": event.get("espnId", ""),
             })
             if day not in entry["dates"]:
                 entry["dates"].append(day)
+            if event.get("espnId") and not entry.get("espnId"):
+                entry["espnId"] = event["espnId"]
             entry["matches"] += event["matches"]
-            if not entry["surface"] and event["surface"]:
-                entry["surface"] = event["surface"]
-
-        if index % 25 == 0:
-            log("results", f"{index}/{len(pending)} days…")
-            _save(store, tournaments)
 
     _finalise(store, tournaments)
     _summarise(store, tournaments)
@@ -99,14 +171,6 @@ def _finalise(store: dict, tournaments: dict) -> None:
 
 
 def _recompute_matches(store: dict, tournaments: dict) -> None:
-    """Rebuild every tournament's match count from the stored days.
-
-    The total used to be accumulated while crawling, which duplicated matches
-    whenever a run resumed over days that had already been counted — the
-    biella-challenger 1001-match anomaly.  Recomputing from the store makes the
-    count idempotent: each (day, tournament) pair contributes exactly the matches
-    parsed for that day.
-    """
     for entry in tournaments.values():
         entry["matches"] = 0
     for day_value in store.values():
@@ -117,17 +181,6 @@ def _recompute_matches(store: dict, tournaments: dict) -> None:
             entry["matches"] += event.get("matches") or 0
 
 
-# Upper bounds for the number of completed singles matches an event of a given
-# level can plausibly contain *across its whole run*, qualifying included.
-#
-# These are deliberately loose.  They exist to catch a crawl artefact — the
-# biella-challenger event once reported 1001 matches — and that artefact was
-# repeated counting when a resumed run recounted days it had already stored.
-# The counter is now recomputed from the store, so each (day, tournament) pair
-# contributes exactly once and repetition is impossible.  A bound tight enough to
-# trip on real draws is worse than useless: a Challenger playing a week of
-# qualifying plus main draw legitimately reaches several hundred, so the old
-# 127 clamp was under-reporting real events (Palermo: 389 stored, shown as 127).
 LEVEL_MATCH_CAPS = {
     "Grand Slam": 900,
     "ATP Tour": 900,
@@ -144,13 +197,11 @@ def _cap_for(level: str) -> int:
 
 
 def _enforce_caps(tournaments: dict) -> None:
-    """Clamp and loudly log implausible match totals so they cannot pass silently."""
     for path, entry in tournaments.items():
         cap = _cap_for(entry.get("level") or "")
         total = entry.get("matches") or 0
         if total > cap:
-            log("results", f"CAP exceeded: {path} reports {total} matches "
-                           f"(> {cap} for level {entry.get('level')!r}); clamping to {cap}.")
+            log("results", f"CAP exceeded: {path} reports {total} matches (> {cap}); clamping to {cap}.")
             entry["matches"] = cap
 
 
@@ -160,13 +211,6 @@ def _summarise(store: dict, tournaments: dict) -> None:
 
 
 def _level(path: str) -> str:
-    """
-    Best-effort event level from the slug.
-
-    The daily listing has no level column, so the slug is used: the four majors
-    are named explicitly, the tour finals and the Next Gen Finals carry their own
-    slugs, and the rest are labelled by the tour tier the slug implies.
-    """
     slug = path.strip("/").split("/")[0]
     if slug in SLAM_SLUGS:
         return "Grand Slam"

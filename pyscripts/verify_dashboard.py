@@ -85,7 +85,7 @@ def main() -> int:
                   for s in (p.get("careerBySurface") or {}).values())
               for p in players))
     check("photo paths are source-relative",
-          all(p["photo"].startswith("/res/img/player/") for p in players if p.get("photo")))
+          all(p["photo"].startswith(("/res/img/player/", "https://a.espncdn.com/")) for p in players if p.get("photo")))
 
     # ------------------------------------------------------------- results
     results = d["results"]

@@ -10,8 +10,8 @@ name: Refresh ATP data
 
 on:
   schedule:
-    # Mondays & Thursdays at 09:23 UTC — keeps rankings, draws & results fresh automatically.
-    - cron: '23 9 * * 1,4'
+    # Daily at 09:23 UTC (17:23 CST) — keeps rankings, draws & results fresh automatically.
+    - cron: '23 9 * * *'
   workflow_dispatch:
     inputs:
       deep:
@@ -55,6 +55,7 @@ jobs:
           rsync -av --delete web/ docs/
           mkdir -p docs/data
           cp data/*.json docs/data/
+          rm -f docs/data/zh-variant-cache.json
           touch docs/.nojekyll
 
       - name: Commit updated snapshots

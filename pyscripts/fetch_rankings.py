@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-Fetch the official ATP singles ranking.
+Fetch the official ATP singles ranking via ESPN's public ATP API.
 
-Source: Tennis Explorer's ATP ranking table, which republishes the ATP's weekly
-list with position movement and points.  Each page holds 50 players.
+ESPN serves live Top 150 rankings; ranks 151..300 are preserved from the
+previous snapshot (excluding anyone who entered the Top 150) so the 300-player
+roster, historical bios, and Chinese localisations remain complete.
 
     python3 pyscripts/fetch_rankings.py
 """
@@ -12,42 +13,49 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-import te
+import espn_atp
 from wtalib import env_int, log, read_json, write_json
 
 DEPTH = env_int("ATP_RANK_DEPTH", 300)
-PER_PAGE = 50
 
 
 def main() -> int:
-    pages = (DEPTH + PER_PAGE - 1) // PER_PAGE
-    log("rankings", f"Fetching the ATP singles ranking (depth {DEPTH}, {pages} pages)…")
+    log("rankings", f"Fetching the ATP singles ranking via ESPN API (depth {DEPTH})…")
 
-    players: list[dict] = []
+    existing = read_json("rankings-singles.json", {"players": []}) or {"players": []}
+    as_of, live_rows = espn_atp.fetch_rankings()
+    if not live_rows:
+        raise SystemExit("ESPN rankings endpoint returned no players")
+
     seen: set[str] = set()
-    for page in range(1, pages + 1):
-        doc = te.get(f"{te.RANK_BASE}?page={page}")
-        rows = te.parse_rankings(doc)
-        if not rows:
-            log("rankings", f"  page {page} returned nothing — stopping")
-            break
-        for row in rows:
-            if row["id"] in seen:
-                continue
-            seen.add(row["id"])
-            players.append(row)
-        log("rankings", f"  page {page}: {len(rows)} rows (total {len(players)})")
+    players: list[dict] = []
+    for row in live_rows[:DEPTH]:
+        if row["id"] in seen:
+            continue
+        seen.add(row["id"])
+        players.append(row)
 
-    # Renumber: the ranking is the source of truth for order, and a page boundary
-    # should never produce a duplicate or a gap.
+    # Fill 151..DEPTH from the existing snapshot while keeping points non-increasing.
+    last_pts = players[-1]["points"] if players else 0
+    for old in existing.get("players", []):
+        if len(players) >= DEPTH:
+            break
+        if old.get("id") in seen:
+            continue
+        seen.add(old["id"])
+        kept = dict(old)
+        kept["points"] = min(int(kept.get("points") or 0), last_pts)
+        last_pts = kept["points"]
+        players.append(kept)
+
     for index, player in enumerate(players, start=1):
         player["rank"] = index
 
     payload = {
-        "source": "Tennis Explorer (republished ATP rankings)",
-        "sourceUrl": "https://www.tennisexplorer.com/ranking/atp-men/",
+        "source": "ESPN ATP Rankings API (with cached 151-300 tail)",
+        "sourceUrl": espn_atp.RANKINGS_URL,
         "tour": "ATP",
-        "asOf": _rankings_date(),
+        "asOf": as_of,
         "generatedAt": _now(),
         "depth": len(players),
         "players": players,
@@ -60,25 +68,13 @@ def main() -> int:
     )
 
     top = players[0] if players else None
-    log("rankings", f"Done — {len(players)} players"
+    log("rankings", f"Done — {len(players)} players ({len(live_rows)} live), asOf {as_of}"
                     + (f", No.1 {top['name']} ({top['points']} pts)" if top else ""))
     return 0
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-
-
-def _rankings_date() -> str:
-    """
-    The publication date of the ranking week.
-
-    Tennis Explorer stamps its pages with the current date; the ATP publishes on
-    Mondays, so the snapshot is attributed to the Monday of the current week.
-    """
-    today = datetime.now(timezone.utc).date()
-    monday = today.fromordinal(today.toordinal() - today.weekday())
-    return monday.isoformat()
 
 
 if __name__ == "__main__":
